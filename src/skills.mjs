@@ -15,6 +15,9 @@ export const CATEGORIES = {
   visuals: "Making and finishing images, pixel art, ASCII art, and HDR media.",
   frontend: "Visual effects and transitions for websites.",
   writing: "Editing and rewriting prose so it reads clearly and naturally.",
+  security: "Checking untrusted messages and inputs before an agent reads or acts on them.",
+  career: "Preparing job applications, interviews, and offers.",
+  authoring: "Writing, auditing, and packaging reusable agent skills.",
 };
 export const CATEGORY_ORDER = Object.keys(CATEGORIES);
 
@@ -29,6 +32,18 @@ export class WavestackError extends Error {
     this.hint = hint;
     this.code = code;
   }
+}
+
+/**
+ * True when text contains a leak pattern. Plain alphabetic patterns match only
+ * as whole words (case-insensitive); patterns with punctuation, symbols, or
+ * path separators keep substring matching.
+ */
+export function containsLeakPattern(text, pat) {
+  const lower = String(text).toLowerCase();
+  const p = pat.toLowerCase();
+  if (/^[a-z]+$/.test(p)) return new RegExp("\\b" + p + "\\b").test(lower);
+  return lower.includes(p);
 }
 
 export function readPackage() {
@@ -314,9 +329,9 @@ export function validateSkills(skillsDir = SKILLS_DIR) {
       const buf = readFileSync(p);
       if (buf.includes(0)) continue; // binary
       const lower = buf.toString("utf8").toLowerCase();
-      for (const pat of LEAK_PATTERNS) if (lower.includes(pat)) errors.push(f + " contains a personal/internal string: '" + pat + "'");
+      for (const pat of LEAK_PATTERNS) if (containsLeakPattern(lower, pat)) errors.push(f + " contains a personal/internal string: '" + pat + "'");
       const fl = f.toLowerCase();
-      for (const pat of LEAK_PATTERNS) if (fl.includes(pat)) errors.push("file name '" + f + "' contains a personal/internal string: '" + pat + "'");
+      for (const pat of LEAK_PATTERNS) if (containsLeakPattern(fl, pat)) errors.push("file name '" + f + "' contains a personal/internal string: '" + pat + "'");
     }
     results.push({ slug, errors, warnings });
   }

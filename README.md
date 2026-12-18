@@ -15,6 +15,9 @@ Skills live in `skills/<name>/SKILL.md`, so standard skill loaders and `npx skil
 | frontend | [`distortion-waves`](skills/distortion-waves/SKILL.md) | Use this when you want a website to use the libraries.dev Distortion Waves transition, a colorful WebGL wave that carries one view into another from the button that started it, especially on small or glassy elements like a pill, button, or card. |
 | frontend | [`liquid-glass-refraction`](skills/liquid-glass-refraction/SKILL.md) | Use this when you want a website to have real liquid-glass cards or pills: frosted glass whose rim bends what is behind it (background, text, other cards), in Chromium and with a fallback for Safari, iOS, and Firefox. |
 | writing | [`humanize`](skills/humanize/SKILL.md) | Use this when you want to rewrite AI-sounding prose into direct, natural, human writing without changing facts, across essays, posts, replies, emails, technical docs, notes, plans, decks, or copy. Also catches slogan headings and pitch-deck register. |
+| security | [`inbox-injection-screening`](skills/inbox-injection-screening/SKILL.md) | Use this when you want to check an inbound message before you or any agent reads or acts on it, such as an inbound email or pasted outside message (a raw .eml file, an HTML email body, a forwarded reply, a newsletter reply, a form submission, or a DM). Screens it for hidden prompt injection aimed at AI assistants and returns a verdict plus a safe visible-only plain-text copy. |
+| career | [`job-application-playbook`](skills/job-application-playbook/SKILL.md) | Use this when you want to prepare an application for a specific job posting, for example when the user says go on one: company brief, tailored resume, hiring-team outreach draft, application tracker update, and later interview prep or offer handling for that role. |
+| authoring | [`waveskill`](skills/waveskill/SKILL.md) | Use this when you want to write, audit, sanitize, or package a portable agent skill. Covers the Agent Skills specification, wavestack best practices and standards, frontmatter and trigger phrasing, removing personal or machine-specific details, bundling helper scripts, safety checks, and a pre-publish checklist. |
 
 Categories:
 
@@ -22,6 +25,9 @@ Categories:
 - **visuals**: making and finishing images, pixel art, ASCII art, and HDR media.
 - **frontend**: visual effects and transitions for websites.
 - **writing**: editing and rewriting prose so it reads clearly and naturally.
+- **security**: checking untrusted messages and inputs before an agent reads or acts on them.
+- **career**: preparing job applications, interviews, and offers.
+- **authoring**: writing, auditing, and packaging reusable agent skills.
 
 ## Install skills into a project
 

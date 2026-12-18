@@ -5,11 +5,11 @@ import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSy
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseFrontmatter, validateSkills } from "../src/skills.mjs";
+import { parseFrontmatter, validateSkills, containsLeakPattern } from "../src/skills.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = join(ROOT, "bin", "wavestack.mjs");
-const ALL = ["asciify", "distortion-waves", "hdr-video-glow", "humanize", "liquid-glass-refraction", "pixel-art-craft", "xtxtify"];
+const ALL = ["asciify", "distortion-waves", "hdr-video-glow", "humanize", "inbox-injection-screening", "job-application-playbook", "liquid-glass-refraction", "pixel-art-craft", "waveskill", "xtxtify"];
 
 let cwd;
 beforeEach(() => { cwd = mkdtempSync(join(tmpdir(), "wavestack-test-")); });
@@ -47,9 +47,9 @@ test("--version prints package version", () => {
 test("list groups skills by category", () => {
   const r = run("list");
   assert.equal(r.code, 0);
-  const idx = ["research", "visuals", "frontend", "writing"].map((c) => r.out.search(new RegExp("^" + c + "\\b", "m")));
+  const idx = ["research", "visuals", "frontend", "writing", "security", "career", "authoring"].map((c) => r.out.search(new RegExp("^" + c + "\\b", "m")));
   assert.ok(idx.every((i) => i >= 0), r.out);
-  assert.ok(idx[0] < idx[1] && idx[1] < idx[2] && idx[2] < idx[3]);
+  assert.ok(idx.every((v, i) => i === 0 || idx[i - 1] < v));
   assert.ok(r.out.indexOf("humanize") > idx[3]);
   for (const s of ALL) assert.match(r.out, new RegExp("\\b" + s + "\\b"));
   assert.ok(r.out.indexOf("pixel-art-craft") > idx[1] && r.out.indexOf("pixel-art-craft") < idx[2]);
@@ -70,7 +70,7 @@ test("list --category with unknown category gives actionable error", () => {
   const r = run("list", "--category", "nope");
   assert.equal(r.code, 1);
   assert.match(r.err, /Unknown category 'nope'/);
-  assert.match(r.err, /Valid categories: research, visuals, frontend, writing/);
+  assert.match(r.err, /Valid categories: research, visuals, frontend, writing, security, career, authoring/);
 });
 
 test("list --json returns structured categories", () => {
@@ -92,7 +92,7 @@ test("writing category lists and installs humanize", () => {
   assert.match(r.out, /\bhumanize\b/);
   for (const s of ALL.filter((x) => x !== "humanize")) assert.doesNotMatch(r.out, new RegExp("\\b" + s + "\\b"));
   const j = JSON.parse(run("list", "--json").out);
-  assert.deepEqual(j.categories.map((c) => c.category), ["research", "visuals", "frontend", "writing"]);
+  assert.deepEqual(j.categories.map((c) => c.category), ["research", "visuals", "frontend", "writing", "security", "career", "authoring"]);
   const w = j.categories.find((c) => c.category === "writing");
   assert.deepEqual(w.skills.map((s) => s.name), ["humanize"]);
   const show = JSON.parse(run("show", "humanize", "--json").out);
@@ -154,7 +154,7 @@ test("install --dry-run writes nothing", () => {
   assert.equal(existsSync(join(cwd, ".agents")), false);
   const j = JSON.parse(run("install", "--all", "--dry-run", "--json").out);
   assert.equal(j.dryRun, true);
-  assert.equal(j.installed.length, 7);
+  assert.equal(j.installed.length, ALL.length);
   assert.equal(existsSync(join(cwd, ".agents")), false);
 });
 
@@ -231,7 +231,7 @@ test("unknown command and option point to --help", () => {
 test("validate passes for bundled skills (CLI and npm script)", () => {
   const r = run("validate");
   assert.equal(r.code, 0, r.out + r.err);
-  assert.match(r.out, /All 7 skills pass/);
+  assert.match(r.out, /All 10 skills pass/);
   const j = JSON.parse(run("validate", "--json").out);
   assert.equal(j.ok, true);
   const s = spawnSync(process.execPath, [join(ROOT, "scripts", "validate-skills.mjs")], { cwd, encoding: "utf8" });
@@ -268,4 +268,45 @@ test("frontmatter parser handles folded descriptions and metadata", () => {
   assert.deepEqual(data.metadata, { category: "research", version: "0.1.0" });
   assert.equal(body, "# Hi\n");
   assert.throws(() => parseFrontmatter("# no frontmatter\n"));
+});
+
+test("security and career categories list and install their skills", () => {
+  for (const [cat, skill, extra] of [["security", "inbox-injection-screening", "screen_email.py"], ["career", "job-application-playbook", null]]) {
+    const r = run("list", "--category", cat);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, new RegExp("\\b" + skill + "\\b"));
+    for (const s of ALL.filter((x) => x !== skill)) assert.doesNotMatch(r.out, new RegExp("\\b" + s + "\\b"));
+    const show = JSON.parse(run("show", skill, "--json").out);
+    assert.equal(show.category, cat);
+    assert.equal(show.license, "MIT");
+    const inst = run("install", skill, "--dir", cat + "-dir");
+    assert.equal(inst.code, 0, inst.err);
+    assert.deepEqual(readdirSync(join(cwd, cat + "-dir")), [skill]);
+    if (extra) assert.ok(existsSync(join(cwd, cat + "-dir", skill, extra)));
+  }
+});
+
+test("plain-word leak checks match whole words only", () => {
+  // Generic fixtures: a plain alphabetic pattern, and patterns with symbols.
+  assert.equal(containsLeakPattern("a category of things", "cat"), false);
+  assert.equal(containsLeakPattern("concatenate", "cat"), false);
+  assert.equal(containsLeakPattern("the Cat sat", "cat"), true);
+  assert.equal(containsLeakPattern("(cat)", "cat"), true);
+  assert.equal(containsLeakPattern("xx/cat/yy", "/cat/"), true);
+  assert.equal(containsLeakPattern("a-cat-b", "a-cat"), true);
+});
+
+test("authoring category lists and installs waveskill", () => {
+  const r = run("list", "--category", "authoring");
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /\bwaveskill\b/);
+  for (const s of ALL.filter((x) => x !== "waveskill")) assert.doesNotMatch(r.out, new RegExp("\\b" + s + "\\b"));
+  const show = JSON.parse(run("show", "waveskill", "--json").out);
+  assert.equal(show.category, "authoring");
+  assert.equal(show.license, "MIT");
+  assert.equal(show.version, "0.1.0");
+  assert.match(show.description, /^Use this when you want to /);
+  const inst = run("install", "waveskill", "--dir", "a");
+  assert.equal(inst.code, 0, inst.err);
+  assert.deepEqual(readdirSync(join(cwd, "a")), ["waveskill"]);
 });

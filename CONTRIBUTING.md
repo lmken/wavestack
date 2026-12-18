@@ -29,6 +29,9 @@ Thanks for adding a skill. The short version: copy the template, fill in the fro
 | `visuals` | Making and finishing images, pixel art, ASCII art, and HDR media. |
 | `frontend` | Visual effects and transitions for websites. |
 | `writing` | Editing and rewriting prose so it reads clearly and naturally. |
+| `security` | Checking untrusted messages and inputs before an agent reads or acts on them. |
+| `career` | Preparing job applications, interviews, and offers. |
+| `authoring` | Writing, auditing, and packaging reusable agent skills. |
 
 To add a category, add it to `CATEGORIES` in `src/skills.mjs` and document it here and in the README. The validator only accepts documented categories.
 
