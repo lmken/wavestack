@@ -12,6 +12,7 @@ The goal is a glass panel that looks liquid. The middle is softly frosted so the
 
 ## 1. Markup and the lens layer
 - Give every glass element an empty child, `<span class="x__lens" aria-hidden="true">`, as its first child. Set it to `position:absolute; inset:0; border-radius:inherit; overflow:hidden; pointer-events:none; z-index:0`. Lift the content above it with `position:relative; z-index:1`.
+- **Decide the background first.** If you want real liquid-glass rim refraction on iPhone (iOS WebKit), macOS Safari, or Firefox, render the shifting or ambient background on a `<canvas>`, even when it is only soft shifting gradient orbs or ribbons, not as CSS gradients. Step 4's WebGL lens needs that canvas as a live texture to sample. Plain CSS `backdrop-filter: blur()` is never a finished iOS/Safari/Firefox refraction fallback.
 - The parent keeps a plain frosted look by default, `backdrop-filter: blur(9px) saturate(1.45) brightness(.78)`, with a thin border and inset highlight shadows. This is the fallback when nothing else runs.
 - When refraction is on (an `html.has-refract` or `html.has-sky-lens` class), the parent drops its own `backdrop-filter` and its background is cut to about 12% surface color. The lens then does all the work. One backdrop per element is a hard rule, because a nested backdrop-filter or a `mix-blend-mode` child cuts the lens off from what's behind it, so any sheen pseudo-element switches to `mix-blend-mode: normal` at low opacity.
 
@@ -30,10 +31,11 @@ For each lens, measure its width and height (rounded to even numbers), its corne
   5. Composite `in` the rim mask.
   6. Put that `over` a frosted middle: a blur of `frost` px, dimmed by `dim`.
 - **Good starting values:** for cards, bezel 26, scale 44, frost 4, dim 0.72, lift 1.1. For a pill, bezel h/2, scale 30, frost 1.2, dim 1, lift 1.04.
+- **Light themes:** `dim: 0.72` is calibrated for dark themes. On light themes, use a near-1.0 dim (~0.96–0.98) and a white low-opacity fill (~12–14%) so cards stay bright glass instead of turning muddy gray.
 - Use a ResizeObserver on each lens and a MutationObserver for new lenses, batch repaints in requestAnimationFrame, and skip a repaint when the shape key hasn't changed.
 
 ## 4. Fallback path for Safari, iOS and Firefox: a sampled lens in WebGL
-These browsers can't bend the backdrop, so you fake it. This works when the page background is your own canvas, such as an animated sky.
+These browsers can't bend the backdrop, so you fake it. This requires the page background to be your own `<canvas>`, such as an animated sky or shifting gradient orbs and ribbons. If the background is CSS gradients, move it to a canvas first; do not skip this step and settle for the plain frost from step 1. Use the same light-theme calibration as step 3 (dim ~0.96–0.98, white fill ~12–14%).
 - On every background frame, copy the background canvas into a texture.
 - Build a second overlay texture with a 2D canvas painting of what's behind each lens. Draw the other cards' boxes and their text runs, measured with Range client rects, one rect per line box, using the real fonts. Wait for `document.fonts`. Rebuild it only when a layout key changes (scroll, size, each source's rect, z-order, opacity), and give it a light blur so folded text reads as a glass fringe, not upside-down type.
 - Give each lens its own small canvas. A fragment shader there uses the same rounded-rect SDF and normal, maps lens-local pixels to screen through the lens's three transformed corners (so it follows CSS transforms and rotation), and samples the background at `zoomed - n·k·scale` with R, G and B at ×1, ×0.97 and ×0.94. It samples the overlay with one tap so type doesn't rainbow, at about 42% on the rim fading to about 12% under the writing. It then applies the dim veil in the middle and the lift at the rim. Use a shallower k with `smoothstep(0,7,-sd)` at the outline so samples don't streak.
@@ -44,4 +46,4 @@ To let the front card refract the card behind it, hide the lens on every card ex
 
 ## Lessons
 - Moving the glass, or adding wandering glows or sheens to show it off, can read as a different design. Ship the refraction alone and let the content and background provide the motion, unless the design calls for more.
-- Test in real Chromium and real Safari or iOS, because headless screenshots only exercise the Chromium path. Check the rim where the back card's text crosses it, since that's where stretching shows first.
+- Before calling the work done, verify both paths: Chromium (`html.has-refract`) and the non-Chromium WebGL lens (`html.has-sky-lens`), either in real Safari, iOS, or Firefox, or by forcing the WebGL fallback path in headless verification. Headless Chromium screenshots only exercise the Chromium path. Check the rim where the back card's text crosses it, since that's where stretching shows first.
