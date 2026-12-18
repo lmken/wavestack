@@ -63,7 +63,7 @@ The same goes for two close relatives.
 | The upside is real: top accounts already spend 3x the average. | Top accounts already spend 3x the average, so there's room to grow the rest. |
 | Quibble with the inputs; the conclusion stands. | Cut it. See "Pitch register" below. |
 
-Colons stay fine in times (9:30), ratios, code, URLs, quotations, and formal labels in structured content like tables or form fields. A table cell can label a value with a colon ("Budget: $300K"), but when the colon joins a claim to its proof, write the joining word instead. "The build failed on one step: the lockfile was out of date" becomes "The build failed on one step because the lockfile was out of date."
+Colons stay fine in times (9:30), ratios, code, URLs, quotations, structured labels in tables or form fields ("Budget: $300K"), and short item headers in bulleted lists (`- `skill-name`: what it does` or `- **Caching:** how requests are stored`). Keep them for labeling an item, not for setting up a reveal or joining a claim to its proof. "The build failed on one step: the lockfile was out of date" becomes "The build failed on one step because the lockfile was out of date."
 
 ## Headings
 

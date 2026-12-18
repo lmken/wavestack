@@ -11,40 +11,40 @@ Browse by category ([Research](#research), [Visuals](#visuals), [Frontend](#fron
 ### Research
 Reading and gathering information from the web.
 
-- [`xtxtify`](skills/xtxtify/SKILL.md) reads public X posts or URLs as plain text or JSON through `x.txt.mn`, with no X API required.
+- [`xtxtify`](skills/xtxtify/SKILL.md): Read public X posts or URLs as plain text or JSON through `x.txt.mn`, with no X API required.
 
 ### Visuals
 Making and finishing images, pixel art, ASCII art, and HDR media.
 
-- [`asciify`](skills/asciify/SKILL.md) turns an existing photo, painting, or video into colored, edge-aware ASCII art as a PNG or looping MP4.
-- [`hdr-video-glow`](skills/hdr-video-glow/SKILL.md) makes SDR videos or stills glow above UI white on iPhones and X, outputting HLG HDR video, Ultra HDR JPEG, or PQ HEIC.
-- [`pixel-art-craft`](skills/pixel-art-craft/SKILL.md) builds, cleans up, or animates grid-aligned pixel art that holds up through upscaling and social compression.
+- [`asciify`](skills/asciify/SKILL.md): Turn an existing photo, painting, or video into colored, edge-aware ASCII art as a PNG or looping MP4.
+- [`hdr-video-glow`](skills/hdr-video-glow/SKILL.md): Make SDR videos or stills glow above UI white on iPhones and X, outputting HLG HDR video, Ultra HDR JPEG, or PQ HEIC.
+- [`pixel-art-craft`](skills/pixel-art-craft/SKILL.md): Build, clean up, or animate grid-aligned pixel art that holds up through upscaling and social compression.
 
 ### Frontend
 Visual effects and transitions for websites.
 
-- [`distortion-waves`](skills/distortion-waves/SKILL.md) adds a WebGL distortion-wave view transition anchored to the button, pill, or card that triggered it.
-- [`liquid-glass-refraction`](skills/liquid-glass-refraction/SKILL.md) builds optical liquid-glass cards and pills using SVG rim refraction in Chromium and a WebGL fallback on iOS, Safari, and Firefox.
+- [`distortion-waves`](skills/distortion-waves/SKILL.md): Add a WebGL distortion-wave view transition anchored to the button, pill, or card that triggered it.
+- [`liquid-glass-refraction`](skills/liquid-glass-refraction/SKILL.md): Build optical liquid-glass cards and pills using SVG rim refraction in Chromium and a WebGL fallback on iOS, Safari, and Firefox.
 
 ### Writing
 Editing and rewriting prose so it reads clearly and naturally.
 
-- [`humanize`](skills/humanize/SKILL.md) rewrites AI-sounding prose into direct, natural writing without changing the facts.
+- [`humanize`](skills/humanize/SKILL.md): Rewrite AI-sounding prose into direct, natural writing without changing the facts.
 
 ### Security
 Checking untrusted messages and inputs before an agent reads or acts on them.
 
-- [`inbox-injection-screening`](skills/inbox-injection-screening/SKILL.md) screens inbound emails, DMs, or pasted messages for hidden prompt injection and returns a safe visible-only copy.
+- [`inbox-injection-screening`](skills/inbox-injection-screening/SKILL.md): Screen inbound emails, DMs, or pasted messages for hidden prompt injection and returns a safe visible-only copy.
 
 ### Career
 Preparing job applications, interviews, and offers.
 
-- [`job-application-playbook`](skills/job-application-playbook/SKILL.md) runs a job application workflow covering the company brief, tailored resume, hiring-team outreach, tracker update, and interview prep.
+- [`job-application-playbook`](skills/job-application-playbook/SKILL.md): Run a job application workflow covering the company brief, tailored resume, hiring-team outreach, tracker update, and interview prep.
 
 ### Authoring
 Writing, auditing, and packaging reusable agent skills.
 
-- [`waveskill`](skills/waveskill/SKILL.md) writes, audits, sanitizes, and packages portable agent skills to wavestack's standard.
+- [`waveskill`](skills/waveskill/SKILL.md): Write, audit, sanitize, and package portable agent skills to wavestack's standard.
 
 ## Install skills into a project
 
