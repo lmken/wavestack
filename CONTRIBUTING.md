@@ -28,6 +28,7 @@ Thanks for adding a skill. The short version: copy the template, fill in the fro
 | `research` | Reading and gathering information from the web. |
 | `visuals` | Making and finishing images, pixel art, ASCII art, and HDR media. |
 | `frontend` | Visual effects and transitions for websites. |
+| `writing` | Editing and rewriting prose so it reads clearly and naturally. |
 
 To add a category, add it to `CATEGORIES` in `src/skills.mjs` and document it here and in the README. The validator only accepts documented categories.
 

@@ -9,7 +9,7 @@ import { parseFrontmatter, validateSkills } from "../src/skills.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = join(ROOT, "bin", "wavestack.mjs");
-const ALL = ["asciify", "distortion-waves", "hdr-video-glow", "liquid-glass-refraction", "pixel-art-craft", "xtxtify"];
+const ALL = ["asciify", "distortion-waves", "hdr-video-glow", "humanize", "liquid-glass-refraction", "pixel-art-craft", "xtxtify"];
 
 let cwd;
 beforeEach(() => { cwd = mkdtempSync(join(tmpdir(), "wavestack-test-")); });
@@ -47,9 +47,10 @@ test("--version prints package version", () => {
 test("list groups skills by category", () => {
   const r = run("list");
   assert.equal(r.code, 0);
-  const idx = ["research", "visuals", "frontend"].map((c) => r.out.search(new RegExp("^" + c + "\\b", "m")));
+  const idx = ["research", "visuals", "frontend", "writing"].map((c) => r.out.search(new RegExp("^" + c + "\\b", "m")));
   assert.ok(idx.every((i) => i >= 0), r.out);
-  assert.ok(idx[0] < idx[1] && idx[1] < idx[2]);
+  assert.ok(idx[0] < idx[1] && idx[1] < idx[2] && idx[2] < idx[3]);
+  assert.ok(r.out.indexOf("humanize") > idx[3]);
   for (const s of ALL) assert.match(r.out, new RegExp("\\b" + s + "\\b"));
   assert.ok(r.out.indexOf("pixel-art-craft") > idx[1] && r.out.indexOf("pixel-art-craft") < idx[2]);
 });
@@ -69,7 +70,7 @@ test("list --category with unknown category gives actionable error", () => {
   const r = run("list", "--category", "nope");
   assert.equal(r.code, 1);
   assert.match(r.err, /Unknown category 'nope'/);
-  assert.match(r.err, /Valid categories: research, visuals, frontend/);
+  assert.match(r.err, /Valid categories: research, visuals, frontend, writing/);
 });
 
 test("list --json returns structured categories", () => {
@@ -83,6 +84,29 @@ test("list --json returns structured categories", () => {
     assert.equal(s.category, c.category);
     assert.match(s.description, /^Use this when you want /);
   }
+});
+
+test("writing category lists and installs humanize", () => {
+  const r = run("list", "--category", "writing");
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /\bhumanize\b/);
+  for (const s of ALL.filter((x) => x !== "humanize")) assert.doesNotMatch(r.out, new RegExp("\\b" + s + "\\b"));
+  const j = JSON.parse(run("list", "--json").out);
+  assert.deepEqual(j.categories.map((c) => c.category), ["research", "visuals", "frontend", "writing"]);
+  const w = j.categories.find((c) => c.category === "writing");
+  assert.deepEqual(w.skills.map((s) => s.name), ["humanize"]);
+  const show = JSON.parse(run("show", "humanize", "--json").out);
+  assert.equal(show.category, "writing");
+  assert.equal(show.license, "MIT");
+  assert.equal(show.version, "0.1.0");
+  assert.match(show.description, /^Use this when you want to rewrite AI-sounding prose/);
+  assert.doesNotMatch(show.content, /[^(\s]—[^)\s]/);
+  const inst = run("install", "--all", "--category", "writing", "--dir", "w");
+  assert.equal(inst.code, 0, inst.err);
+  assert.deepEqual(readdirSync(join(cwd, "w")), ["humanize"]);
+  const { data } = parseFrontmatter(readFileSync(join(cwd, "w", "humanize", "SKILL.md"), "utf8"));
+  assert.equal(data.name, "humanize");
+  assert.equal(data.metadata.category, "writing");
 });
 
 test("show prints full markdown", () => {
@@ -130,7 +154,7 @@ test("install --dry-run writes nothing", () => {
   assert.equal(existsSync(join(cwd, ".agents")), false);
   const j = JSON.parse(run("install", "--all", "--dry-run", "--json").out);
   assert.equal(j.dryRun, true);
-  assert.equal(j.installed.length, 6);
+  assert.equal(j.installed.length, 7);
   assert.equal(existsSync(join(cwd, ".agents")), false);
 });
 
@@ -207,7 +231,7 @@ test("unknown command and option point to --help", () => {
 test("validate passes for bundled skills (CLI and npm script)", () => {
   const r = run("validate");
   assert.equal(r.code, 0, r.out + r.err);
-  assert.match(r.out, /All 6 skills pass/);
+  assert.match(r.out, /All 7 skills pass/);
   const j = JSON.parse(run("validate", "--json").out);
   assert.equal(j.ok, true);
   const s = spawnSync(process.execPath, [join(ROOT, "scripts", "validate-skills.mjs")], { cwd, encoding: "utf8" });

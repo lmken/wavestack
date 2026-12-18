@@ -14,12 +14,14 @@ Skills live in `skills/<name>/SKILL.md`, so standard skill loaders and `npx skil
 | visuals | [`pixel-art-craft`](skills/pixel-art-craft/SKILL.md) | Use this when you want to make, clean up, or animate pixel art (stills or looping videos), including turning an AI-generated image into true pixel art, so every frame sits on one clean pixel grid and survives upscaling and social-media compression. |
 | frontend | [`distortion-waves`](skills/distortion-waves/SKILL.md) | Use this when you want a website to use the libraries.dev Distortion Waves transition, a colorful WebGL wave that carries one view into another from the button that started it, especially on small or glassy elements like a pill, button, or card. |
 | frontend | [`liquid-glass-refraction`](skills/liquid-glass-refraction/SKILL.md) | Use this when you want a website to have real liquid-glass cards or pills: frosted glass whose rim bends what is behind it (background, text, other cards), in Chromium and with a fallback for Safari, iOS, and Firefox. |
+| writing | [`humanize`](skills/humanize/SKILL.md) | Use this when you want to rewrite AI-sounding prose into direct, natural, human writing without changing facts, across essays, posts, replies, emails, technical docs, notes, plans, decks, or copy. Also catches slogan headings and pitch-deck register. |
 
 Categories:
 
 - **research**: reading and gathering information from the web.
 - **visuals**: making and finishing images, pixel art, ASCII art, and HDR media.
 - **frontend**: visual effects and transitions for websites.
+- **writing**: editing and rewriting prose so it reads clearly and naturally.
 
 ## Install skills into a project
 

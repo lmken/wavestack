@@ -14,6 +14,7 @@ export const CATEGORIES = {
   research: "Reading and gathering information from the web.",
   visuals: "Making and finishing images, pixel art, ASCII art, and HDR media.",
   frontend: "Visual effects and transitions for websites.",
+  writing: "Editing and rewriting prose so it reads clearly and naturally.",
 };
 export const CATEGORY_ORDER = Object.keys(CATEGORIES);
 
