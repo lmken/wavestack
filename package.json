@@ -1,0 +1,44 @@
+{
+  "name": "wavestack",
+  "version": "0.1.0",
+  "description": "A small, categorized collection of agent skills, with a CLI to list, read, install, and validate them.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Luke",
+  "bin": {
+    "wavestack": "bin/wavestack.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "skills/",
+    "scripts/",
+    "templates/",
+    "README.md",
+    "CONTRIBUTING.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lmken/wavestack.git"
+  },
+  "homepage": "https://github.com/lmken/wavestack#readme",
+  "bugs": {
+    "url": "https://github.com/lmken/wavestack/issues"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "skills",
+    "cli",
+    "wavestack"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "validate": "node scripts/validate-skills.mjs",
+    "check": "npm run validate && npm test"
+  }
+}

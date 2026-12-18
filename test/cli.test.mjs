@@ -1,0 +1,247 @@
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseFrontmatter, validateSkills } from "../src/skills.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const BIN = join(ROOT, "bin", "wavestack.mjs");
+const ALL = ["asciify", "distortion-waves", "hdr-video-glow", "liquid-glass-refraction", "pixel-art-craft", "xtxtify"];
+
+let cwd;
+beforeEach(() => { cwd = mkdtempSync(join(tmpdir(), "wavestack-test-")); });
+afterEach(() => { rmSync(cwd, { recursive: true, force: true }); });
+
+function run(...args) {
+  const r = spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8" });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+
+test("root --help lists commands", () => {
+  for (const args of [[], ["--help"], ["-h"]]) {
+    const r = run(...args);
+    assert.equal(r.code, 0);
+    for (const c of ["list", "show", "install", "validate"]) assert.match(r.out, new RegExp("\\b" + c + "\\b"));
+    assert.match(r.out, /--dry-run/);
+  }
+});
+
+test("subcommand --help works for each command", () => {
+  for (const c of ["list", "show", "install", "validate"]) {
+    const r = run(c, "--help");
+    assert.equal(r.code, 0, c);
+    assert.match(r.out, new RegExp("wavestack " + c));
+  }
+  assert.match(run("install", "--help").out, /--force/);
+});
+
+test("--version prints package version", () => {
+  const r = run("--version");
+  assert.equal(r.code, 0);
+  assert.equal(r.out.trim(), JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version);
+});
+
+test("list groups skills by category", () => {
+  const r = run("list");
+  assert.equal(r.code, 0);
+  const idx = ["research", "visuals", "frontend"].map((c) => r.out.search(new RegExp("^" + c + "\\b", "m")));
+  assert.ok(idx.every((i) => i >= 0), r.out);
+  assert.ok(idx[0] < idx[1] && idx[1] < idx[2]);
+  for (const s of ALL) assert.match(r.out, new RegExp("\\b" + s + "\\b"));
+  assert.ok(r.out.indexOf("pixel-art-craft") > idx[1] && r.out.indexOf("pixel-art-craft") < idx[2]);
+});
+
+test("list --category filters", () => {
+  const r = run("list", "--category", "frontend");
+  assert.equal(r.code, 0);
+  assert.match(r.out, /liquid-glass-refraction/);
+  assert.match(r.out, /distortion-waves/);
+  assert.doesNotMatch(r.out, /xtxtify/);
+  const eq = run("list", "--category=visuals");
+  assert.equal(eq.code, 0);
+  assert.match(eq.out, /asciify/);
+});
+
+test("list --category with unknown category gives actionable error", () => {
+  const r = run("list", "--category", "nope");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /Unknown category 'nope'/);
+  assert.match(r.err, /Valid categories: research, visuals, frontend/);
+});
+
+test("list --json returns structured categories", () => {
+  const r = run("list", "--json");
+  assert.equal(r.code, 0);
+  const data = JSON.parse(r.out);
+  assert.ok(Array.isArray(data.categories));
+  const names = data.categories.flatMap((c) => c.skills.map((s) => s.name)).sort();
+  assert.deepEqual(names, ALL);
+  for (const c of data.categories) for (const s of c.skills) {
+    assert.equal(s.category, c.category);
+    assert.match(s.description, /^Use this when you want /);
+  }
+});
+
+test("show prints full markdown", () => {
+  const r = run("show", "xtxtify");
+  assert.equal(r.code, 0);
+  assert.equal(r.out.trim(), readFileSync(join(ROOT, "skills", "xtxtify", "SKILL.md"), "utf8").trim());
+});
+
+test("show --json returns parsed fields", () => {
+  const r = run("show", "pixel-art-craft", "--json");
+  assert.equal(r.code, 0);
+  const d = JSON.parse(r.out);
+  assert.equal(d.name, "pixel-art-craft");
+  assert.equal(d.category, "visuals");
+  assert.match(d.description, /^Use this when/);
+  assert.match(d.content, /^---\nname: pixel-art-craft/);
+  assert.deepEqual(d.files, ["pixel_check.py"]);
+});
+
+test("show unknown skill lists available skills", () => {
+  const r = run("show", "xtxtfy");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /Unknown skill 'xtxtfy'/);
+  assert.match(r.err, /Did you mean: xtxtify/);
+  assert.match(r.err, /wavestack list/);
+});
+
+test("show missing argument gives usage", () => {
+  const r = run("show");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /Usage: wavestack show <skill>/);
+});
+
+test("show rejects path traversal", () => {
+  const r = run("show", "../package.json");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /Invalid skill name/);
+});
+
+test("install --dry-run writes nothing", () => {
+  const r = run("install", "xtxtify", "--dry-run");
+  assert.equal(r.code, 0);
+  assert.match(r.out, /Dry run/);
+  assert.match(r.out, /would-install/);
+  assert.equal(existsSync(join(cwd, ".agents")), false);
+  const j = JSON.parse(run("install", "--all", "--dry-run", "--json").out);
+  assert.equal(j.dryRun, true);
+  assert.equal(j.installed.length, 6);
+  assert.equal(existsSync(join(cwd, ".agents")), false);
+});
+
+test("install copies skill folder including helper files to default dir", () => {
+  const r = run("install", "pixel-art-craft");
+  assert.equal(r.code, 0, r.err);
+  const dest = join(cwd, ".agents", "skills", "pixel-art-craft");
+  assert.equal(readFileSync(join(dest, "SKILL.md"), "utf8"), readFileSync(join(ROOT, "skills", "pixel-art-craft", "SKILL.md"), "utf8"));
+  assert.ok(existsSync(join(dest, "pixel_check.py")));
+});
+
+test("install refuses to overwrite unless --force", () => {
+  assert.equal(run("install", "xtxtify").code, 0);
+  const marker = join(cwd, ".agents", "skills", "xtxtify", "SKILL.md");
+  writeFileSync(marker, "local edit\n");
+  const r = run("install", "xtxtify");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /'xtxtify' already exists at/);
+  assert.match(r.err, /Re-run with --force to overwrite it, or use --dir <other-path>/);
+  assert.equal(readFileSync(marker, "utf8"), "local edit\n");
+  const dry = run("install", "xtxtify", "--dry-run");
+  assert.equal(dry.code, 1);
+  const j = run("install", "xtxtify", "--json");
+  assert.equal(j.code, 1);
+  assert.match(JSON.parse(j.err).error.hint, /--force/);
+  const f = run("install", "xtxtify", "--force");
+  assert.equal(f.code, 0, f.err);
+  assert.match(f.out, /overwrite/);
+  assert.match(readFileSync(marker, "utf8"), /^---\nname: xtxtify/);
+});
+
+test("install --all is all-or-nothing on conflicts", () => {
+  assert.equal(run("install", "asciify").code, 0);
+  const r = run("install", "--all");
+  assert.equal(r.code, 1);
+  assert.equal(existsSync(join(cwd, ".agents", "skills", "xtxtify")), false);
+  const ok = run("install", "--all", "--force", "--json");
+  assert.equal(ok.code, 0, ok.err);
+  assert.deepEqual(readdirSync(join(cwd, ".agents", "skills")).sort(), ALL);
+});
+
+test("install --all --category and --dir", () => {
+  const r = run("install", "--all", "--category", "frontend", "--dir", "custom/skills");
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(readdirSync(join(cwd, "custom", "skills")).sort(), ["distortion-waves", "liquid-glass-refraction"]);
+});
+
+test("install argument errors are actionable", () => {
+  let r = run("install");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /wavestack install --all/);
+  r = run("install", "nope");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /Unknown skill 'nope'/);
+  r = run("install", "xtxtify", "--all");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /not both/);
+  r = run("install", "xtxtify", "--dir");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /needs a value/);
+});
+
+test("unknown command and option point to --help", () => {
+  let r = run("lst");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /Unknown command 'lst'/);
+  assert.match(r.err, /Did you mean 'list'/);
+  r = run("list", "--jsn");
+  assert.equal(r.code, 1);
+  assert.match(r.err, /Unknown option '--jsn'/);
+  assert.match(r.err, /wavestack list --help/);
+});
+
+test("validate passes for bundled skills (CLI and npm script)", () => {
+  const r = run("validate");
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /All 6 skills pass/);
+  const j = JSON.parse(run("validate", "--json").out);
+  assert.equal(j.ok, true);
+  const s = spawnSync(process.execPath, [join(ROOT, "scripts", "validate-skills.mjs")], { cwd, encoding: "utf8" });
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+});
+
+test("validate catches bad frontmatter, mismatched names, bad categories and leaks", () => {
+  const skills = join(cwd, "skills");
+  const mk = (slug, fm, body = "# Body\n") => {
+    const d = join(skills, slug);
+    spawnSync("mkdir", ["-p", d]);
+    writeFileSync(join(d, "SKILL.md"), "---\n" + fm + "\n---\n" + body);
+  };
+  mk("good-skill", 'name: good-skill\ndescription: "Use this when you want to test."\nmetadata:\n  category: visuals');
+  mk("Bad_Name", 'name: Bad_Name\ndescription: "Does things."\ncategory: mystery');
+  mk("wrong-folder", 'name: another-name\ndescription: "Use this when you want to test."\nmetadata:\n  category: visuals');
+  mk("leaky", 'name: leaky\ndescription: "Use this when you want to leak."\nmetadata:\n  category: visuals', "path /work" + "space/secret\n");
+  mk("broken", "name: [oops", "");
+  const res = validateSkills(skills);
+  assert.equal(res.ok, false);
+  const by = Object.fromEntries(res.skills.map((s) => [s.slug, s.errors.join(" | ")]));
+  assert.deepEqual(by["good-skill"], "");
+  assert.match(by["Bad_Name"], /lowercase kebab-case/);
+  assert.match(by["wrong-folder"], /must match the folder name/);
+  assert.match(by["Bad_Name"], /trigger phrasing/);
+  assert.match(by["Bad_Name"], /top-level 'category'/);
+  assert.match(by["leaky"], /personal\/internal string/);
+  assert.match(by["broken"], /invalid frontmatter|missing/);
+});
+
+test("frontmatter parser handles folded descriptions and metadata", () => {
+  const { data, body } = parseFrontmatter("---\nname: a\ndescription: >-\n  Use this when\n  you want.\nmetadata:\n  category: research\n  version: \"0.1.0\"\n---\n# Hi\n");
+  assert.equal(data.description, "Use this when you want.");
+  assert.deepEqual(data.metadata, { category: "research", version: "0.1.0" });
+  assert.equal(body, "# Hi\n");
+  assert.throws(() => parseFrontmatter("# no frontmatter\n"));
+});
