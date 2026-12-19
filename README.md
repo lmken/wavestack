@@ -11,7 +11,7 @@ Browse by category ([Research](#research), [Visuals](#visuals), [Frontend](#fron
 ### Research
 Reading and gathering information from the web.
 
-- [`xtxtify`](skills/xtxtify/SKILL.md): Read public X posts or URLs as plain text or JSON through `x.txt.mn`, with no X API required.
+- [`read-x-post`](skills/read-x-post/SKILL.md): Read public X posts or URLs as text or JSON through the FxTwitter API, with `x.txt.mn` as a fallback, with no X API required.
 
 ### Visuals
 Making and finishing images, pixel art, ASCII art, and HDR media.
@@ -52,7 +52,7 @@ With the wavestack CLI (copies skills into `./.agents/skills` by default):
 
 ```sh
 npx wavestack list                  # see every skill, grouped by category
-npx wavestack install xtxtify       # install one skill
+npx wavestack install read-x-post       # install one skill
 npx wavestack install --all         # install all of them
 npx wavestack install --all --dir .claude/skills
 ```

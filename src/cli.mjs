@@ -28,8 +28,8 @@ Categories: ${CATEGORY_ORDER.join(", ")}
 Examples:
   npx wavestack list
   npx wavestack list --category visuals
-  npx wavestack show xtxtify
-  npx wavestack install xtxtify --dry-run
+  npx wavestack show read-x-post
+  npx wavestack install read-x-post --dry-run
   npx wavestack install --all --dir .claude/skills
 `,
   list: `wavestack list - list bundled skills, grouped by category
@@ -57,7 +57,7 @@ Options:
   -h, --help     Show this help
 
 Examples:
-  wavestack show xtxtify
+  wavestack show read-x-post
   wavestack show pixel-art-craft --json
 `,
   install: `wavestack install - copy skills into a project
@@ -79,8 +79,8 @@ Existing skill folders are never overwritten unless --force is passed.
 All conflicts are checked before anything is written.
 
 Examples:
-  wavestack install xtxtify --dry-run
-  wavestack install xtxtify
+  wavestack install read-x-post --dry-run
+  wavestack install read-x-post
   wavestack install --all --category visuals
   wavestack install asciify --dir .claude/skills --force
 `,

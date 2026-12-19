@@ -9,7 +9,7 @@ import { parseFrontmatter, validateSkills, containsLeakPattern } from "../src/sk
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = join(ROOT, "bin", "wavestack.mjs");
-const ALL = ["asciify", "distortion-waves", "hdr-video-glow", "humanize", "inbox-injection-screening", "job-application-playbook", "liquid-glass-refraction", "pixel-art-craft", "waveskill", "xtxtify"];
+const ALL = ["asciify", "distortion-waves", "hdr-video-glow", "humanize", "inbox-injection-screening", "job-application-playbook", "liquid-glass-refraction", "pixel-art-craft", "read-x-post", "waveskill"];
 
 let cwd;
 beforeEach(() => { cwd = mkdtempSync(join(tmpdir(), "wavestack-test-")); });
@@ -60,7 +60,7 @@ test("list --category filters", () => {
   assert.equal(r.code, 0);
   assert.match(r.out, /liquid-glass-refraction/);
   assert.match(r.out, /distortion-waves/);
-  assert.doesNotMatch(r.out, /xtxtify/);
+  assert.doesNotMatch(r.out, /read-x-post/);
   const eq = run("list", "--category=visuals");
   assert.equal(eq.code, 0);
   assert.match(eq.out, /asciify/);
@@ -110,9 +110,9 @@ test("writing category lists and installs humanize", () => {
 });
 
 test("show prints full markdown", () => {
-  const r = run("show", "xtxtify");
+  const r = run("show", "read-x-post");
   assert.equal(r.code, 0);
-  assert.equal(r.out.trim(), readFileSync(join(ROOT, "skills", "xtxtify", "SKILL.md"), "utf8").trim());
+  assert.equal(r.out.trim(), readFileSync(join(ROOT, "skills", "read-x-post", "SKILL.md"), "utf8").trim());
 });
 
 test("show --json returns parsed fields", () => {
@@ -127,10 +127,10 @@ test("show --json returns parsed fields", () => {
 });
 
 test("show unknown skill lists available skills", () => {
-  const r = run("show", "xtxtfy");
+  const r = run("show", "read-x-psot");
   assert.equal(r.code, 1);
-  assert.match(r.err, /Unknown skill 'xtxtfy'/);
-  assert.match(r.err, /Did you mean: xtxtify/);
+  assert.match(r.err, /Unknown skill 'read-x-psot'/);
+  assert.match(r.err, /Did you mean: read-x-post/);
   assert.match(r.err, /wavestack list/);
 });
 
@@ -147,7 +147,7 @@ test("show rejects path traversal", () => {
 });
 
 test("install --dry-run writes nothing", () => {
-  const r = run("install", "xtxtify", "--dry-run");
+  const r = run("install", "read-x-post", "--dry-run");
   assert.equal(r.code, 0);
   assert.match(r.out, /Dry run/);
   assert.match(r.out, /would-install/);
@@ -167,30 +167,30 @@ test("install copies skill folder including helper files to default dir", () => 
 });
 
 test("install refuses to overwrite unless --force", () => {
-  assert.equal(run("install", "xtxtify").code, 0);
-  const marker = join(cwd, ".agents", "skills", "xtxtify", "SKILL.md");
+  assert.equal(run("install", "read-x-post").code, 0);
+  const marker = join(cwd, ".agents", "skills", "read-x-post", "SKILL.md");
   writeFileSync(marker, "local edit\n");
-  const r = run("install", "xtxtify");
+  const r = run("install", "read-x-post");
   assert.equal(r.code, 1);
-  assert.match(r.err, /'xtxtify' already exists at/);
+  assert.match(r.err, /'read-x-post' already exists at/);
   assert.match(r.err, /Re-run with --force to overwrite it, or use --dir <other-path>/);
   assert.equal(readFileSync(marker, "utf8"), "local edit\n");
-  const dry = run("install", "xtxtify", "--dry-run");
+  const dry = run("install", "read-x-post", "--dry-run");
   assert.equal(dry.code, 1);
-  const j = run("install", "xtxtify", "--json");
+  const j = run("install", "read-x-post", "--json");
   assert.equal(j.code, 1);
   assert.match(JSON.parse(j.err).error.hint, /--force/);
-  const f = run("install", "xtxtify", "--force");
+  const f = run("install", "read-x-post", "--force");
   assert.equal(f.code, 0, f.err);
   assert.match(f.out, /overwrite/);
-  assert.match(readFileSync(marker, "utf8"), /^---\nname: xtxtify/);
+  assert.match(readFileSync(marker, "utf8"), /^---\nname: read-x-post/);
 });
 
 test("install --all is all-or-nothing on conflicts", () => {
   assert.equal(run("install", "asciify").code, 0);
   const r = run("install", "--all");
   assert.equal(r.code, 1);
-  assert.equal(existsSync(join(cwd, ".agents", "skills", "xtxtify")), false);
+  assert.equal(existsSync(join(cwd, ".agents", "skills", "read-x-post")), false);
   const ok = run("install", "--all", "--force", "--json");
   assert.equal(ok.code, 0, ok.err);
   assert.deepEqual(readdirSync(join(cwd, ".agents", "skills")).sort(), ALL);
@@ -209,10 +209,10 @@ test("install argument errors are actionable", () => {
   r = run("install", "nope");
   assert.equal(r.code, 1);
   assert.match(r.err, /Unknown skill 'nope'/);
-  r = run("install", "xtxtify", "--all");
+  r = run("install", "read-x-post", "--all");
   assert.equal(r.code, 1);
   assert.match(r.err, /not both/);
-  r = run("install", "xtxtify", "--dir");
+  r = run("install", "read-x-post", "--dir");
   assert.equal(r.code, 1);
   assert.match(r.err, /needs a value/);
 });

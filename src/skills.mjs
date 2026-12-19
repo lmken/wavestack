@@ -193,7 +193,7 @@ export function groupByCategory(skills) {
 
 export function assertSkillName(name) {
   if (!name || /[\\/]/.test(name) || name.includes("..") || name.startsWith(".")) {
-    throw new WavestackError("Invalid skill name '" + name + "'. Skill names are plain slugs like 'xtxtify', not paths.", "Run 'wavestack list' to see available skills.", "BAD_NAME");
+    throw new WavestackError("Invalid skill name '" + name + "'. Skill names are plain slugs like 'read-x-post', not paths.", "Run 'wavestack list' to see available skills.", "BAD_NAME");
   }
 }
 
