@@ -9,7 +9,7 @@ import { parseFrontmatter, validateSkills, containsLeakPattern } from "../src/sk
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = join(ROOT, "bin", "wavestack.mjs");
-const ALL = ["asciify", "distortion-waves", "hdr-video-glow", "humanize", "inbox-injection-screening", "job-application-playbook", "liquid-glass-refraction", "pixel-art-craft", "read-x-post", "waveskill"];
+const ALL = ["asciify", "distortion-waves", "hdr-video-glow", "humanize", "inbox-injection-screening", "job-application-playbook", "liquid-glass-refraction", "pixel-art-craft", "read-x-post", "software-factory", "waveskill"];
 
 let cwd;
 beforeEach(() => { cwd = mkdtempSync(join(tmpdir(), "wavestack-test-")); });
@@ -47,7 +47,7 @@ test("--version prints package version", () => {
 test("list groups skills by category", () => {
   const r = run("list");
   assert.equal(r.code, 0);
-  const idx = ["research", "visuals", "frontend", "writing", "security", "career", "authoring"].map((c) => r.out.search(new RegExp("^" + c + "\\b", "m")));
+  const idx = ["research", "visuals", "frontend", "writing", "security", "career", "authoring", "engineering"].map((c) => r.out.search(new RegExp("^" + c + "\\b", "m")));
   assert.ok(idx.every((i) => i >= 0), r.out);
   assert.ok(idx.every((v, i) => i === 0 || idx[i - 1] < v));
   assert.ok(r.out.indexOf("humanize") > idx[3]);
@@ -70,7 +70,7 @@ test("list --category with unknown category gives actionable error", () => {
   const r = run("list", "--category", "nope");
   assert.equal(r.code, 1);
   assert.match(r.err, /Unknown category 'nope'/);
-  assert.match(r.err, /Valid categories: research, visuals, frontend, writing, security, career, authoring/);
+  assert.match(r.err, /Valid categories: research, visuals, frontend, writing, security, career, authoring, engineering/);
 });
 
 test("list --json returns structured categories", () => {
@@ -92,7 +92,7 @@ test("writing category lists and installs humanize", () => {
   assert.match(r.out, /\bhumanize\b/);
   for (const s of ALL.filter((x) => x !== "humanize")) assert.doesNotMatch(r.out, new RegExp("\\b" + s + "\\b"));
   const j = JSON.parse(run("list", "--json").out);
-  assert.deepEqual(j.categories.map((c) => c.category), ["research", "visuals", "frontend", "writing", "security", "career", "authoring"]);
+  assert.deepEqual(j.categories.map((c) => c.category), ["research", "visuals", "frontend", "writing", "security", "career", "authoring", "engineering"]);
   const w = j.categories.find((c) => c.category === "writing");
   assert.deepEqual(w.skills.map((s) => s.name), ["humanize"]);
   const show = JSON.parse(run("show", "humanize", "--json").out);
@@ -231,7 +231,7 @@ test("unknown command and option point to --help", () => {
 test("validate passes for bundled skills (CLI and npm script)", () => {
   const r = run("validate");
   assert.equal(r.code, 0, r.out + r.err);
-  assert.match(r.out, /All 10 skills pass/);
+  assert.match(r.out, new RegExp("All " + ALL.length + " skills pass"));
   const j = JSON.parse(run("validate", "--json").out);
   assert.equal(j.ok, true);
   const s = spawnSync(process.execPath, [join(ROOT, "scripts", "validate-skills.mjs")], { cwd, encoding: "utf8" });
@@ -309,4 +309,22 @@ test("authoring category lists and installs waveskill", () => {
   const inst = run("install", "waveskill", "--dir", "a");
   assert.equal(inst.code, 0, inst.err);
   assert.deepEqual(readdirSync(join(cwd, "a")), ["waveskill"]);
+});
+
+test("engineering category installs the complete Software Factory skill", () => {
+  const r = run("list", "--category", "engineering");
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /software-factory/);
+  const show = JSON.parse(run("show", "software-factory", "--json").out);
+  assert.equal(show.category, "engineering");
+  assert.match(show.description, /bot/);
+  assert.equal(run("install", "software-factory").code, 0);
+  const target = join(cwd, ".agents", "skills", "software-factory");
+  for (const file of [
+    "SKILL.md", "agents/openai.yaml", "references/contracts.md",
+    "references/operations.md", "references/review.md", "scripts/contracts.py",
+    "scripts/factory.py", "scripts/review.py", "scripts/test_factory.py",
+  ]) {
+    assert.equal(readFileSync(join(target, file), "utf8"), readFileSync(join(ROOT, "skills", "software-factory", file), "utf8"));
+  }
 });

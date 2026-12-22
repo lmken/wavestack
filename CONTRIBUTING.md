@@ -32,6 +32,7 @@ Thanks for adding a skill. The short version: copy the template, fill in the fro
 | `security` | Checking untrusted messages and inputs before an agent reads or acts on them. |
 | `career` | Preparing job applications, interviews, and offers. |
 | `authoring` | Writing, auditing, and packaging reusable agent skills. |
+| `engineering` | Coordinating software development, testing, review, and release. |
 
 To add a category, add it to `CATEGORIES` in `src/skills.mjs` and document it here and in the README. The validator only accepts documented categories.
 

@@ -6,7 +6,7 @@ Skills live in `skills/<name>/SKILL.md`, so standard skill loaders and `npx skil
 
 ## Skills
 
-Browse by category ([Research](#research), [Visuals](#visuals), [Frontend](#frontend), [Writing](#writing), [Security](#security), [Career](#career), and [Authoring](#authoring)), or run `npx wavestack list` (with `--category <cat>` or `--json`) from the terminal.
+Browse by category ([Research](#research), [Visuals](#visuals), [Frontend](#frontend), [Writing](#writing), [Security](#security), [Career](#career), [Authoring](#authoring), and [Engineering](#engineering)), or run `npx wavestack list` (with `--category <cat>` or `--json`) from the terminal.
 
 ### Research
 Reading and gathering information from the web.
@@ -45,6 +45,11 @@ Preparing job applications, interviews, and offers.
 Writing, auditing, and packaging reusable agent skills.
 
 - [`waveskill`](skills/waveskill/SKILL.md): Write, audit, sanitize, and package portable agent skills to wavestack's standard.
+
+### Engineering
+Coordinating software development, testing, review, and release.
+
+- [`software-factory`](skills/software-factory/SKILL.md) — Set up specialist agent or bot teams with machine-readable jobs, anti-jobs, permissions, automated evaluations, and independent review.
 
 ## Install skills into a project
 

@@ -18,6 +18,7 @@ export const CATEGORIES = {
   security: "Checking untrusted messages and inputs before an agent reads or acts on them.",
   career: "Preparing job applications, interviews, and offers.",
   authoring: "Writing, auditing, and packaging reusable agent skills.",
+  engineering: "Coordinating software development, testing, review, and release.",
 };
 export const CATEGORY_ORDER = Object.keys(CATEGORIES);
 

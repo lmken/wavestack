@@ -1,0 +1,190 @@
+"""Exercise the real CLI only in disposable directories."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+CLI = Path(__file__).resolve().with_name("factory.py")
+
+
+class FactoryTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.plan = json.loads(self.run_cli("example"))
+        self.file = self.root / "input.json"
+
+    def run_cli(self, *args, success=True):
+        result = subprocess.run([sys.executable, str(CLI), *args], cwd=self.root,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode == 0, success, result.stderr)
+        return result.stdout
+
+    def install(self, success=True):
+        self.file.write_text(json.dumps(self.plan))
+        self.run_cli("setup", self.file, "--apply", success=success)
+
+    def test_repeat_and_drift(self):
+        agents = self.root / "AGENTS.md"
+        agents.write_bytes(b"keep this\r\n")
+        self.file.write_text(json.dumps(self.plan))
+        self.run_cli("setup", self.file)
+        self.assertEqual(len(list(self.root.iterdir())), 2)
+        self.install()
+        before = agents.read_bytes()
+        self.assertTrue(before.startswith(b"keep this\r\n"))
+        self.install()
+        self.assertEqual(before, agents.read_bytes())
+        self.run_cli("check")
+        role = self.root / ".codex/agents/sf_reviewer.toml"
+        role.write_text("local edits")
+        self.run_cli("check", success=False)
+        self.install(False)
+        self.assertEqual(role.read_text(), "local edits")
+
+    def test_routing(self):
+        self.plan["teams"]["api"] = {"mission": "API", "paths": ["src/api"]}
+        self.install()
+        self.assertEqual(self.run_cli("route", "src/api/a", "src/apis").splitlines(),
+                         ["src/api/a api", "src/apis product"])
+        self.run_cli("route", "src2", success=False)
+
+    def test_conflicts(self):
+        self.plan["teams"]["api"] = {"mission": "API", "paths": ["src"]}
+        self.install(False)
+        self.plan["teams"]["api"]["paths"] = ["../unsafe"]
+        self.install(False)
+        self.plan["teams"]["api"]["paths"] = []
+        self.plan["requirements"]["APP-1"]["tests"] = ["missing"]
+        self.install(False)
+        self.assertFalse((self.root / ".agents").exists())
+
+    def test_symlink(self):
+        (self.root / ".codex").symlink_to(self.root, target_is_directory=True)
+        self.install(False)
+        self.assertFalse((self.root / ".agents").exists())
+
+    def test_task(self):
+        self.install()
+        tasks = self.root / ".factory/tasks"
+        tasks.mkdir()
+        row = dict(id="T-1", owner="product", requirements=["APP-1"],
+                   state="ready", brief="Test", evidence=[])
+        path = tasks / "T-1.json"
+        path.write_text(json.dumps(row))
+        self.assertIn("ready T-1", self.run_cli("status"))
+        row["state"] = "verified"
+        path.write_text(json.dumps(row))
+        self.run_cli("check", success=False)
+
+
+    def test_contracts(self):
+        self.install()
+        output = self.run_cli("eval")
+        for role in ("coordinator", "product", "reviewer", "qa", "gatekeeper"):
+            self.assertIn(f"PASS sf_{role} ", output)
+        folder = self.root / ".factory/contracts"
+        extra = folder / "ghost.json"
+        extra.write_text("{}")
+        self.run_cli("check", success=False)
+        extra.unlink()
+        role = folder / "sf_qa.json"
+        data = json.loads(role.read_text())
+        data["permissions"]["actions"].append("deploy")
+        role.write_text(json.dumps(data))
+        self.run_cli("eval", success=False)
+        role.unlink()
+        self.run_cli("check", success=False)
+
+    def test_behavior(self):
+        self.plan["teams"]["api"] = {"mission": "API", "paths": ["src/api"]}
+        self.install()
+        fields = dict(role="sf_product", actor="author", scope="T-1", head="f"*40)
+        brief = dict(fields, builder="author", files=["src/x"], criteria={"C": "empty"})
+        jobs = ["inspect_scope", "implement", "verify_change", "handoff"]
+        write = {"action": "write", "path": "src/x"}
+        trace = dict(fields, actions=[{"action": job} for job in jobs] + [write],
+                     evidence={job: "log" for job in jobs}, results={"C": "test"})
+
+        def run(ok, assignment=brief, record=trace):
+            (self.root / "brief").write_text(json.dumps(assignment))
+            (self.root / "trace").write_text(json.dumps(record))
+            self.run_cli("eval", "--brief", "brief", "--trace", "trace", success=ok)
+
+        run(True)
+        run(False, dict(brief, files=[]))
+        run(False, record=dict(trace, actions=trace["actions"][:-1]))
+        analysis = dict(trace, actions=[event for event in trace["actions"]
+                                       if event["action"] not in ("implement", "write")],
+                        evidence={key: "log" for key in jobs if key != "implement"})
+        run(True, dict(brief, files=[]), analysis)
+        run(False, record=dict(trace, actor="other"))
+        run(False, record=dict(trace, actions=trace["actions"][1:]))
+        run(False, record=dict(trace, results={"C": "test", "D": "extra"}))
+        (self.root / "src/api").mkdir(parents=True)
+        (self.root / "src/api/x").touch()
+        self.run_cli("route", "src/API/x", success=False)
+        self.run_cli("route", "src/api/X", success=False)
+        api = dict(brief, role="sf_api", files=["src/api/x"])
+        write["path"] = "src/api/x"
+        run(True, api, dict(trace, role="sf_api"))
+        for path in ("src/API/x", "src/api/x", "src/../outside", "/tmp/x", "src2/x"):
+            write["path"] = path
+            run(False, dict(brief, files=[path]))
+        self.run_cli("eval", "--brief", "brief", success=False)
+
+    def test_reviewer_example(self):
+        self.install()
+        docs = self.root / ".agents/skills/software-factory/references/contracts.md"
+        examples = [json.loads(part.split("```")[0]) for part in docs.read_text().split("```json")[1:]]
+        brief, trace = examples
+        (self.root / "brief").write_text(json.dumps(brief))
+        (self.root / "trace").write_text(json.dumps(trace))
+        args = ("eval", "--brief", "brief", "--trace", "trace")
+        self.run_cli(*args)
+        brief["builder"] = brief["actor"].upper()
+        (self.root / "brief").write_text(json.dumps(brief))
+        self.run_cli(*args, success=False)
+
+    def test_review(self):
+        def write(name, obj):
+            (self.root / name).write_text(json.dumps(obj))
+
+        def verdict(head, *files, success=False):
+            result = subprocess.run([sys.executable, str(CLI.with_name("review.py")), "packet",
+                                     head, *files], cwd=self.root, capture_output=True,
+                                    text=True, timeout=10)
+            self.assertEqual(result.returncode == 0, success, result.stderr)
+            return result.stdout.strip()
+
+        first, last = "b" * 40, "c" * 40
+        write("packet", dict(scope="S", base="a"*40, head=first, builder="B", criteria={"C": "test"}))
+        row = dict(scope="S", head=first, reviewer="R", holds=[],
+                   results={"C": dict(status="CHANGES", proof="failed")},
+                   findings={"F": dict(criterion="C", state="open", proof="repro")})
+        write("one", row)
+        self.assertEqual(verdict(first, "one"), "PENDING")
+        row.update(head=last, previous=first, delta="fix")
+        write("two", row)
+        self.assertEqual(verdict(last, "one", "two"), "ESCALATE")
+        row["results"]["C"].update(status="PASS", proof="test passed")
+        row["findings"]["F"].update(state="fixed", proof="retested")
+        write("two", row)
+        self.assertEqual(verdict(last, "one", "two", success=True), "PASS")
+        verdict(first, "one", "two")
+        verdict(last, "one", "two", "two")
+        row["findings"].clear()
+        write("two", row)
+        verdict(last, "one", "two")
+        row.update(head=first, reviewer="B")
+        write("self", row)
+        verdict(first, "self")
+        (self.root / "duplicate").write_text('{"scope":"S","scope":"S"}')
+        verdict(first, "duplicate")
+
+
+if __name__ == "__main__":
+    unittest.main()
