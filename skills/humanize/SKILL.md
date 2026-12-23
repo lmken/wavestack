@@ -8,7 +8,7 @@ description: >-
 license: MIT
 metadata:
   category: writing
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 # Humanize
 
@@ -108,6 +108,12 @@ This is the voice of a pitch deck, where every line is written to be quoted. It 
 
 Don't overcorrect into hedging. "Should" is right for a projection; "could potentially help to" is not. Keep real confidence where the evidence is solid, and state it flatly.
 
+## Forward slashes
+
+When a forward slash joins short words, alternatives, or labels in editable prose, write it without a space on either side. Use `love/life`, not `love / life`. Apply this to headings, cards, tables, captions, and body copy. If a slash joins longer phrases awkwardly, rewrite with "or" or "and" instead of adding spaces.
+
+Preserve exact quotations, code, URLs, file paths, and other fixed syntax.
+
 ## Oxford comma
 
 Always use the Oxford (serial) comma. In any list of three or more items, put a comma before the final "and" or "or", as in "stories, data, and graphics," not "stories, data and graphics." Apply it everywhere in editable prose, including headings, labels, captions, calls to action, and footer text.
@@ -196,7 +202,7 @@ Do not intentionally add grammar mistakes, slang, swearing, or awkward phrasing 
 
 1. Review every accessible text element, including headings, body copy, labels, captions, tables, charts, footnotes, calls to action, and footer text.
 2. Rewrite any AI-sounding sections while preserving meaning.
-3. Run a second pass for em dashes, reveal colons and semicolons, missing Oxford commas, banned vocabulary, manufactured contrasts, filler, repetitive rhythms, and unexplained data dumps. For replies, also check that the text isn't promotional or data-heavy.
+3. Run a second pass for em dashes, reveal colons and semicolons, missing Oxford commas, spaces around forward slashes, banned vocabulary, manufactured contrasts, filler, repetitive rhythms, and unexplained data dumps. For replies, also check that the text isn't promotional or data-heavy.
 4. Read the headings on their own, then any line that opens or closes a section. Fix slogan headings, defend-in-advance asides, confidence that lives only in the wording, trailing cadence, and refrains.
 5. Compare the rewrite with the original for factual drift.
 6. Ask internally: "What still makes this sound AI-generated?"
