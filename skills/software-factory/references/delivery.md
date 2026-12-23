@@ -41,6 +41,7 @@ Use the trusted project root and its installed scripts. The JSON assignment belo
 ```json
 {
   "risk": "standard",
+  "documentation": {"impact": "required", "paths": ["docs/lists.md"], "reason": "Explain empty results"},
   "objective": "Show an empty list message without changing sorting",
   "pr": {"task": "T-1", "requirements": ["APP-1"], "depends_on": [], "estimate": 35},
   "brief": {
@@ -74,3 +75,21 @@ Exit zero covers scope and supplied trace consistency only. Run the appropriate 
 
 
 For a clean changed candidate, verification prints a PR size estimate from Git additions and deletions. Path conventions separate common tests, documentation, generated files and lockfiles. Exact renames and binaries are file counts. Other text defaults to production. Check unusual file layouts manually. Every category remains in scope and under review. Compare planned and observed scope before requesting review. If the work has grown, rerun the three questions in the existing handoff.
+
+## Documentation at shipping
+
+Add one `documentation` object to the delivery assignment as shown above. At setup map canonical docs and checks in existing project guidance. At planning compare the intended change with user instructions, API examples and errors, configuration, agent guidance and runbooks. Recheck the actual diff before merge.
+
+- `required` lists exact paths that must change in this PR. Include tests and examples with the behavior. Route other owners separately without expanding worker permissions.
+- `generated` lists changed canonical inputs and any tracked output that must change. For mixed edits include affected manual docs too. Regenerate in isolated CI and compare all outputs, including untracked files. For external docs verify the versioned build and link its release to the code rollout. Block release until matching docs are available.
+- `unaffected` uses an empty paths array and a specific reason, such as an internal rename with unchanged interfaces. Avoid cosmetic edits. Every disposition needs a reason.
+
+From the trusted checkout use the delivery assignment whose brief head is the PR merge base, with the clean integrated candidate and expected full SHA. Run once across the PR in addition to per-worker `verify`.
+
+```sh
+python3 .agents/skills/software-factory/scripts/factory.py docs "$ASSIGNMENT" --repo "$CANDIDATE" --head "$HEAD_SHA"
+```
+
+For generated docs append `--proof "$PROOF"`. Trusted CI supplies JSON like `{"head":"<full candidate SHA>","drift_free":true}` only after successful regeneration. Protect the proof and assignment outside contributor control. The command checks declared paths in the diff and proof fields. It cannot authenticate CI or infer completeness. Missing impact stays pending on older cards and fails this check. Configure the check in required CI or run it manually before approval.
+
+Run relevant link, schema and example checks. In the existing independent review confirm coverage, accuracy, intentional deletions and any unaffected rationale against behavior. Record the result with the same revision. Reassess on scope changes.

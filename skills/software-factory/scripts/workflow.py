@@ -1,4 +1,5 @@
 """Dispatch and audit assignments from a trusted project checkout."""
+import hashlib
 import json
 import os
 import re
@@ -124,8 +125,63 @@ def measure(repo, base, head, mechanical):
     return dict(**counts, band=band, advice=advice)
 
 
+def documentation(assignment, local):
+    if "documentation" not in assignment:
+        return {"impact": "pending"}
+    doc = assignment["documentation"]
+    exact(doc, "impact paths reason")
+    impact, paths = doc["impact"], doc["paths"]
+    require(impact in ("required", "generated", "unaffected") and text(doc["reason"]),
+            "declare documentation impact and rationale")
+    require(isinstance(paths, list) and all(text(path) for path in paths)
+            and len(paths) == len(set(paths)) and bool(paths) == (impact != "unaffected"),
+            "list exact affected documentation paths only")
+    for path in paths:
+        local(path)
+    return doc
+
+
+def check_docs(doc, repo, base, head, proof):
+    require(doc["impact"] != "pending", "assess documentation before shipping")
+    paths, dirty = changed(repo, base, head)
+    require(paths and not dirty, "expected clean nonempty PR")
+    missing = set(doc["paths"]) - set(paths)
+    require(not missing, f"missing documentation changes {sorted(missing)}")
+    if doc["impact"] == "generated":
+        exact(proof, "head drift_free")
+        require(proof["head"] == head and proof["drift_free"] is True,
+                "require clean regeneration on this candidate")
+    print("PASS documentation paths and declaration only. Independently verify accuracy.")
+
+
+def activate(event):
+    identity = ("repo", "scope", "job", "revision", "inputs")
+    exact(event, "repo scope job revision inputs current claimed action attempts limit "
+          "reserve_cents job_left_cents org_left_cents")
+    require(all(text(event[k]) for k in (*identity, "current")), "invalid event identity")
+    require(event["action"] in ("idle", "resolved", "work", "review")
+            and type(event["claimed"]) is bool, "invalid routing state")
+    for key in ("attempts", "limit", "reserve_cents", "job_left_cents", "org_left_cents"):
+        require(type(event[key]) is int and event[key] >= 0, "invalid limit or count")
+    require(event["reserve_cents"] > 0, "reserve a positive run ceiling")
+    key = hashlib.sha256(json.dumps([event[k] for k in identity]).encode()).hexdigest()
+    if event["revision"] != event["current"]:
+        decision, reason = "skip", "stale"
+    elif event["claimed"]:
+        decision, reason = "skip", "duplicate"
+    elif event["action"] in ("idle", "resolved"):
+        decision, reason = "skip", event["action"]
+    elif event["attempts"] >= event["limit"]:
+        decision, reason = "hold", "attempt limit"
+    elif event["reserve_cents"] > min(event["job_left_cents"], event["org_left_cents"]):
+        decision, reason = "hold", "budget"
+    else:
+        decision, reason = "ready", event["action"]
+    return dict(key=key, decision=decision, reason=reason)
+
+
 def dispatch(plan, policy, assignment, local):
-    exact({k: v for k, v in assignment.items() if k != "pr"}, "objective risk brief")
+    exact({k: v for k, v in assignment.items() if k not in ("pr", "documentation")}, "objective risk brief")
     require(text(assignment["objective"]), "invalid objective")
     brief = assignment["brief"]
     contracts.validate_brief(plan, policy, brief, local)
@@ -136,7 +192,8 @@ def dispatch(plan, policy, assignment, local):
     if not files:
         denied = sorted(set(denied) | {"implement", "write"})
         allowed = [a for a in allowed if a not in denied]
-    return dict(pr=pr_plan(plan, assignment), role=policy["role"], scope=brief["scope"], actor=brief["actor"],
+    return dict(documentation=documentation(assignment, local),
+                pr=pr_plan(plan, assignment), role=policy["role"], scope=brief["scope"], actor=brief["actor"],
                 objective=assignment["objective"], mode=mode, base=brief["head"],
                 jobs=policy["jobs" if files else "read_only_jobs"], allowed=allowed,
                 forbidden=denied, default="deny", files=files, criteria=brief["criteria"],
@@ -212,7 +269,9 @@ def summary(rows):
     groups = {}
     for row in rows:
         optional = ("production_lines", "review_minutes", "conflicts", "ci_minutes",
-                    "agent_cost_cents", "lead_minutes")
+                    "agent_cost_cents", "lead_minutes", "input_tokens", "output_tokens",
+                    "wakes", "duplicates", "no_op_wakes", "script_resolutions",
+                    "rework_cents", "first_pass", "docs_drift")
         require(isinstance(row, dict), "invalid history record")
         exact({k: v for k, v in row.items() if k not in optional},
               "scope role mode version rounds false_alarms missed reopened")
@@ -236,8 +295,8 @@ def summary(rows):
             stat = group.setdefault(metric, dict(observed=0, count=0))
             if value is not None:
                 require(type(value) is int and value >= 0, "bad history count")
-                if metric == "conflicts":
-                    require(value <= 1, "conflicts must be 0 or 1")
+                if metric in ("conflicts", "first_pass", "docs_drift"):
+                    require(value <= 1, f"{metric} must be 0 or 1")
                 stat["observed"] += 1
                 stat["count"] += value
     return [dict(role=r, version=v, mode=m, **stats) for (r, v, m, _), stats in groups.items()]
@@ -260,13 +319,17 @@ def score(keys, answers):
 
 
 def commands(parser):
-    for command in ("dispatch", "verify"):
+    for command in ("dispatch", "verify", "docs"):
         sub = parser.add_parser(command)
         sub.add_argument("assignment", type=Path)
-        if command == "verify":
+        if command != "dispatch":
             sub.add_argument("--repo", type=Path, required=True)
             sub.add_argument("--head", required=True)
-            sub.add_argument("--trace", type=Path)
+            if command == "verify":
+                sub.add_argument("--trace", type=Path)
+            else:
+                sub.add_argument("--proof", type=Path)
+    parser.add_parser("activate").add_argument("event", type=Path)
     parser.add_parser("history").add_argument("records", type=Path)
     benchmark = parser.add_parser("benchmark")
     benchmark.add_argument("keys", type=Path)
@@ -274,13 +337,15 @@ def commands(parser):
 
 
 def run(args, plan, read, local):
-    if args.mode == "history":
+    if args.mode == "activate":
+        print(json.dumps(activate(read(args.event))))
+    elif args.mode == "history":
         print(json.dumps(summary(read(args.records)), indent=2))
     elif args.mode == "benchmark":
         report = score(read(args.keys), read(args.answers))
         print(json.dumps(report, indent=2))
         require(not report["errors"], "benchmark failures require adjudication")
-    elif args.mode in ("dispatch", "verify"):
+    elif args.mode in ("dispatch", "verify", "docs"):
         assignment = read(args.assignment)
         role = assignment["brief"]["role"]
         require(role in {"sf_" + name for name in (*plan["teams"], *contracts.SUPPORT)},
@@ -288,6 +353,10 @@ def run(args, plan, read, local):
         policy = read(local(f".factory/contracts/{role}.json"))
         if args.mode == "dispatch":
             print(json.dumps(dispatch(plan, policy, assignment, local), indent=2))
+        elif args.mode == "docs":
+            card = dispatch(plan, policy, assignment, local)
+            check_docs(card["documentation"], args.repo, card["base"], args.head,
+                       read(args.proof) if args.proof else None)
         else:
             verify(plan, policy, assignment, args.repo, args.head,
                    read(args.trace) if args.trace else None, local)

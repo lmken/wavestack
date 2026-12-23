@@ -238,6 +238,27 @@ class FactoryTest(unittest.TestCase):
         self.record("task", task)
         self.run_cli(*args, success=False)
 
+    def test_activation(self):
+        self.install()
+        event = dict(repo="sample", scope="T-1", job="review", revision="r1", inputs="v1",
+                     current="r1", claimed=False, action="review", attempts=0, limit=1,
+                     reserve_cents=10, job_left_cents=10, org_left_cents=20)
+
+        def route(**changes):
+            return json.loads(self.run_cli("activate", self.record("event", dict(event, **changes))))
+
+        ready = route()
+        self.assertEqual(ready["decision"], "ready")
+        self.assertEqual(ready["key"], route(claimed=True)["key"])
+        self.assertNotEqual(ready["key"], route(inputs="v2")["key"])
+        for changes in [dict(claimed=True), dict(current="r2"), dict(action="idle"),
+                        dict(action="resolved")]:
+            self.assertEqual(route(**changes)["decision"], "skip")
+        for changes in [dict(job_left_cents=9), dict(org_left_cents=9), dict(attempts=1)]:
+            self.assertEqual(route(**changes)["decision"], "hold")
+        for invalid in [dict(limit=True), dict(reserve_cents=0), dict(action="unknown")]:
+            self.run_cli("activate", self.record("event", dict(event, **invalid)), success=False)
+
     def test_observed_changes(self):
         self.install()
         repo = self.root / "candidate"
@@ -259,6 +280,23 @@ class FactoryTest(unittest.TestCase):
         git("commit", "-qm", "move")
         head = git("rev-parse", "HEAD")
         task = self.assignment(["src/new.md"], base)
+        def docs(doc=None, proof=None, ok=False):
+            data = dict(task, documentation=doc) if doc else task
+            extra = ["--proof", self.record("proof", proof)] if proof else []
+            self.run_cli("docs", self.record("delivery", data), "--repo", repo,
+                         "--head", head, *extra, success=ok)
+
+        docs()
+        doc = dict(impact="required", paths=["src/new.md"], reason="Update guide")
+        docs(doc, ok=True)
+        docs(dict(doc, paths=["README.md"]))
+        docs(dict(doc, impact="unaffected", paths=[], reason=""))
+        docs(dict(doc, impact="unaffected", paths=[], reason="Internal fixture"), ok=True)
+        generated = dict(doc, impact="generated")
+        docs(generated)
+        docs(generated, dict(head=base, drift_free=True))
+        docs(generated, dict(head=head, drift_free=False))
+        docs(generated, dict(head=head, drift_free=True), ok=True)
         args = ("verify", self.record("task", task), "--repo", repo, "--head", head)
         self.run_cli(*args, success=False)
         task["brief"]["files"].append("src/old.md")
@@ -311,11 +349,15 @@ class FactoryTest(unittest.TestCase):
         report = json.loads(self.run_cli("history", self.record("rows", [review])))
         self.assertEqual(report[0]["missed"]["observed"], 0)
         self.assertEqual(report[0]["reopened"]["count"], 1)
-        measured = dict(review, scope="R2", production_lines=151, review_minutes=8, conflicts=0)
+        measured = dict(review, scope="R2", production_lines=151, review_minutes=8, conflicts=0,
+                        input_tokens=500, first_pass=0, docs_drift=None, wakes=2)
         groups = json.loads(self.run_cli("history", self.record("rows", [review, measured])))
         self.assertEqual(len(groups), 2)
         self.assertEqual(groups[1]["size"], "medium")
         self.assertEqual(groups[1]["review_minutes"], dict(count=8, observed=1))
+        self.assertEqual(groups[1]["input_tokens"], dict(count=500, observed=1))
+        self.assertEqual(groups[1]["docs_drift"]["observed"], 0)
+        self.run_cli("history", self.record("rows", [dict(measured, first_pass=2)]), success=False)
         self.run_cli("history", self.record("rows", [dict(measured, conflicts=2)]), success=False)
         self.run_cli("history", self.record("rows", [review, review]), success=False)
 

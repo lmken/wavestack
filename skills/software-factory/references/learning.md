@@ -54,3 +54,9 @@ Use existing telemetry when available. Optional integer fields in a history reco
 Compare review time, rounds, confirmed missed defects and conflict incidence per observed review within similar risk and workload groups. For cost and CI per completed requirement, use the tracker to aggregate unique runs across dependent PRs and divide by completed requirements. Avoid counting shared runs twice. Check whole-feature lead time before adjusting the soft ranges in project guidance. Keep the change only if quality holds and total effort improves.
 
 Benchmark the coordinator with a coupled fix plus tests, two tiny unrelated edits and a staged compatibility change. Expect one PR, separate outcomes and an ordered sequence respectively. Check that a large generated file never suppresses scope checks or forces artificial fragmentation.
+
+## Cost per verified outcome
+
+Reuse existing run logs. Optional nonnegative integer history fields include `input_tokens` (including context), `output_tokens`, `wakes`, `no_op_wakes`, `duplicates` suppressed before launch, `script_resolutions` and `rework_cents` (part of agent cost). Record `first_pass` for acceptance on first review and `docs_drift` for confirmed documentation mismatch as 0 or 1, null when unknown. Count each run once, including failed attempts. Include unreviewed work in tracker totals.
+
+Divide total agent spend including retries and abandoned runs by verified outcomes for the same cohort. Report raw counts when none finished. Compare similar risk, size and roles against baseline. Pair savings with first-pass acceptance, missed defects, documentation drift, reopenings and lead time. Investigate idle wakes before changing models. Test cheaper routing on held-out cases and reverse it on critical misses or quality regression. Missing observations cannot establish savings or safety.
