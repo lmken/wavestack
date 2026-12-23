@@ -98,8 +98,10 @@ test("writing category lists and installs humanize", () => {
   const show = JSON.parse(run("show", "humanize", "--json").out);
   assert.equal(show.category, "writing");
   assert.equal(show.license, "MIT");
-  assert.equal(show.version, "0.1.0");
+  assert.equal(show.version, "0.1.1");
   assert.match(show.description, /^Use this when you want to rewrite AI-sounding prose/);
+  assert.match(show.content, /## Forward slashes/);
+  assert.ok(show.content.includes("`love/life`, not `love / life`"));
   assert.doesNotMatch(show.content, /[^(\s]—[^)\s]/);
   const inst = run("install", "--all", "--category", "writing", "--dir", "w");
   assert.equal(inst.code, 0, inst.err);
