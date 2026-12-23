@@ -1,6 +1,6 @@
 {
   "name": "wavestack",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "A small, categorized collection of agent skills, with a CLI to list, read, install, and validate them.",
   "type": "module",
   "license": "MIT",

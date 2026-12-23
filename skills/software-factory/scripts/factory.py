@@ -3,15 +3,18 @@ import argparse
 import json
 import re
 import sys
+from subprocess import TimeoutExpired
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 import contracts
+import workflow
 
 SOURCE = Path(__file__).resolve().parents[1]
 KIT = ".agents/skills/software-factory"
 PLAN = ".factory/project.json"
-FILES = ("SKILL.md", "agents/openai.yaml", "references/operations.md",
+FILES = ("scripts/workflow.py", "references/delivery.md", "references/learning.md",
+         "SKILL.md", "agents/openai.yaml", "references/operations.md",
          "references/contracts.md", "scripts/contracts.py",
          "references/review.md", "scripts/factory.py", "scripts/review.py", "scripts/test_factory.py")
 LINK = "## Software Factory\n\nFor coordinated delivery and independent PR reviews follow " \
@@ -62,11 +65,14 @@ def local(name):
 
 
 def validate(plan):
-    require(type(plan) is dict and set(plan) == set(EXAMPLE) and type(plan["version"]) is int
+    require(type(plan) is dict and set(plan) - {"strict_paths"} == set(EXAMPLE) and type(plan["version"]) is int
             and plan["version"] == 1, "expected version 1 project")
     teams, checks, requirements = (plan[k] for k in ("teams", "checks", "requirements"))
     for group in (teams, checks, requirements):
         require(isinstance(group, dict) and group, "empty or invalid registry")
+    require(isinstance(plan.get("strict_paths", []), list), "invalid strict paths")
+    for prefix in plan.get("strict_paths", []):
+        local(prefix)
     paths = set()
     for name, team in teams.items():
         require(re.fullmatch("[a-z][a-z0-9_-]{0,39}", name) and name not in ROLES,
@@ -100,12 +106,10 @@ def outputs(plan):
         target = f".factory/contracts/sf_{name}.json"
         policy = contracts.contract(plan, name, mission)
         files[target] = (json.dumps(policy, indent=2, ensure_ascii=False) + "\n").encode()
-        prompt = (f"Read {target} and {KIT}/references/contracts.md before acting. "
-                  f"Read {KIT}/SKILL.md, operations and review references, {PLAN} and .factory/PROJECT.md "
-                  f"if present. Role {name}. {mission} Follow the frozen brief. "
-                  "Respect repository policy and existing authority. Return evidence and limitations.")
-        if name not in ROLES:
-            prompt += " Implement only assigned changes within owned paths. Route conflicts to coordinator."
+        prompt = (f"Use the coordinator's dispatch card and {target}. {mission} "
+                  "Respect repository policy. Stop on conflict or missing scope. "
+                  f"For missing details consult {KIT}/references/delivery.md. "
+                  "Report evidence and limitations.")
         values = {"name": f"sf_{name}", "description": mission, "developer_instructions": prompt}
         files[f".codex/agents/sf_{name}.toml"] = "".join(
             f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in values.items()).encode()
@@ -162,6 +166,9 @@ def tasks(plan, show):
                 and (state != "blocked" or valid_text(task.get("reason"))), f"invalid task {path}")
         if show:
             print(state, path.stem, task["owner"], task["brief"], task.get("reason", ""))
+            for field in ("candidate", "next", "claim", "evidence"):
+                if task.get(field):
+                    print(" ", field, json.dumps(task[field], ensure_ascii=False))
 
 
 def main():
@@ -169,6 +176,7 @@ def main():
     commands = parser.add_subparsers(dest="mode", required=True)
     for name in ("example", "check", "status"):
         commands.add_parser(name)
+    workflow.commands(commands)
     evaluation = commands.add_parser("eval")
     evaluation.add_argument("--brief", type=Path)
     evaluation.add_argument("--trace", type=Path)
@@ -184,6 +192,7 @@ def main():
     validate(plan)
     tasks(plan, args.mode == "status")
     install(plan, args.mode, getattr(args, "apply", False))
+    workflow.run(args, plan, read, local)
     if args.mode == "eval":
         require(bool(args.brief) == bool(args.trace), "supply both --brief and --trace or neither")
         policies = {p.stem: read(local(p.as_posix()))
@@ -215,5 +224,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (TimeoutExpired, OSError, ValueError, KeyError, TypeError) as error:
         sys.exit(f"factory: {error}")

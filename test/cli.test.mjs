@@ -323,6 +323,7 @@ test("engineering category installs the complete Software Factory skill", () => 
   for (const file of [
     "SKILL.md", "agents/openai.yaml", "references/contracts.md",
     "references/operations.md", "references/review.md", "scripts/contracts.py",
+    "references/delivery.md", "references/learning.md", "scripts/workflow.py",
     "scripts/factory.py", "scripts/review.py", "scripts/test_factory.py",
   ]) {
     assert.equal(readFileSync(join(target, file), "utf8"), readFileSync(join(ROOT, "skills", "software-factory", file), "utf8"));

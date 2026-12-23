@@ -149,6 +149,109 @@ class FactoryTest(unittest.TestCase):
         (self.root / "brief").write_text(json.dumps(brief))
         self.run_cli(*args, success=False)
 
+    def record(self, name, data):
+        path = self.root / name
+        path.write_text(json.dumps(data))
+        return path
+
+    def assignment(self, files, head="a"*40):
+        return dict(objective="Fix a label", risk="lite",
+                    brief=dict(role="sf_product", actor="builder", builder="builder",
+                               scope="T-1", head=head, files=files, criteria={"C1": "Clear label"}))
+
+    def test_dispatch(self):
+        self.plan["strict_paths"] = ["src/private"]
+        self.install()
+        for path, expected in [("src/help.md", "lite"), ("src/x.py", "standard"),
+                               ("src/private/x.md", "strict"), ("src/payment.py", "strict")]:
+            data = self.assignment([path])
+            card = json.loads(self.run_cli("dispatch", self.record("task", data)))
+            self.assertEqual(card["mode"], expected)
+            self.assertEqual(card["files"], [path])
+        data = self.assignment([])
+        data["brief"].update(role="sf_reviewer", actor="reader")
+        card = json.loads(self.run_cli("dispatch", self.record("task", data)))
+        self.assertNotIn("write", card["allowed"])
+        self.assertTrue(card["independent"])
+        self.assertEqual(card["mode"], "lite")
+        data["brief"]["actor"] = "builder"
+        self.run_cli("dispatch", self.record("task", data), success=False)
+
+    def test_observed_changes(self):
+        self.install()
+        repo = self.root / "candidate"
+        src = repo / "src"
+        src.mkdir(parents=True)
+
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "user.name=Fixture", "-c",
+                                            "user.email=fixture@example.org", "-c",
+                                            "commit.gpgSign=false", *args], cwd=repo,
+                                           text=True, timeout=10).strip()
+
+        git("init", "-q")
+        (src / "old.md").write_text("original")
+        git("add", ".")
+        git("commit", "-qm", "baseline")
+        base = git("rev-parse", "HEAD")
+        git("mv", "src/old.md", "src/new.md")
+        git("commit", "-qm", "move")
+        head = git("rev-parse", "HEAD")
+        task = self.assignment(["src/new.md"], base)
+        args = ("verify", self.record("task", task), "--repo", repo, "--head", head)
+        self.run_cli(*args, success=False)
+        task["brief"]["files"].append("src/old.md")
+        self.record("task", task)
+        self.run_cli(*args)
+        self.run_cli(*args[:-1], base, success=False)
+        task["risk"] = "strict"
+        self.record("task", task)
+        self.run_cli(*args, success=False)
+        jobs = ["inspect_scope", "implement", "verify_change", "handoff"]
+        trace = dict(role="sf_product", actor="builder", scope="T-1", head=head,
+                     actions=[dict(action=j) for j in jobs] + [dict(action="write", path="src/new.md")],
+                     evidence={j: "run" for j in jobs}, results={"C1": "test"})
+        args += ("--trace", self.record("trace", trace))
+        self.run_cli(*args, success=False)
+        trace["actions"].append(dict(action="write", path="src/old.md"))
+        self.record("trace", trace)
+        self.run_cli(*args)
+        (src / "new.md").write_text("changed")
+        self.run_cli(*args, success=False)
+        git("add", ".")
+        self.run_cli(*args, success=False)
+        git("commit", "-qm", "second")
+        (repo / "payment.py").touch()
+        latest = git("rev-parse", "HEAD")
+        trace["head"] = latest
+        self.record("trace", trace)
+        self.run_cli(*args[:5], latest, *args[6:], success=False)
+        (repo / "payment.py").unlink()
+        self.run_cli(*args[:5], latest, *args[6:])
+
+        (src / "new.md").unlink()
+        (src / "new.md").symlink_to("../other.txt")
+        git("add", ".")
+        git("commit", "-qm", "replace prose with symlink")
+        task["risk"] = "lite"
+        self.record("task", task)
+        self.run_cli(*args[:5], git("rev-parse", "HEAD"), success=False)
+
+    def test_benchmarks_and_history(self):
+        self.install()
+        keys = self.record("key", {"one": dict(expected="flag", critical=True)})
+        row = dict(decision="flag", proof="test", verified=True)
+        for decision, verified, ok in [("flag", True, True), ("close", True, False),
+                                       ("flag", False, False)]:
+            row.update(decision=decision, verified=verified)
+            self.run_cli("benchmark", keys, self.record("answer", {"one": row}), success=ok)
+        review = dict(scope="R1", role="sf_reviewer", version="baseline", mode="standard",
+                      rounds=2, false_alarms=0, missed=None, reopened=1)
+        report = json.loads(self.run_cli("history", self.record("rows", [review])))
+        self.assertEqual(report[0]["missed"]["observed"], 0)
+        self.assertEqual(report[0]["reopened"]["count"], 1)
+        self.run_cli("history", self.record("rows", [review, review]), success=False)
+
     def test_review(self):
         def write(name, obj):
             (self.root / name).write_text(json.dumps(obj))

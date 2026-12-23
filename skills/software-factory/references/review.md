@@ -1,5 +1,7 @@
 # Independent, finite review
 
+Lite uses one short note covering scope, head, checks, reviewer, findings and disposition. The same independence, safety and two-round limits apply. Standard and Strict use the full ledger below.
+
 ## Freeze before reading the implementation
 
 Coordinator records a scope ID and immutable packet in the PR or tracker. Include base and head SHAs (or a content manifest for dirty work), requirement IDs, changed paths, related read-only dependencies, acceptance cases, failure modes, explicit exclusions, required checks and risk policy. Use the requested scope. For a general PR review default to changed behavior and directly affected contracts. Inventory the complete diff first. Resolve material ambiguity before judging. Record decisions already made. Never silently expand the assignment.

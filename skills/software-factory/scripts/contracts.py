@@ -97,11 +97,10 @@ def check_write(plan, policy, path, local):
                 f"outside ownership: {path}")
 
 
-def evaluate(plan, policy, brief, trace, local):
+def validate_brief(plan, policy, brief, local):
     exact(brief, "role actor builder scope head files criteria")
-    exact(trace, "role actor scope head actions evidence results")
     for field in ("role", "actor", "scope", "head"):
-        require(text(brief[field]) and brief[field] == trace[field], f"mismatched {field}")
+        require(text(brief[field]), f"mismatched {field}")
     require(brief["role"] == policy["role"] and text(brief["builder"]), "bad assignment")
     require(re.fullmatch("[0-9a-f]{40}([0-9a-f]{24})?", brief["head"]), "bad revision")
     permissions = policy["permissions"]
@@ -112,6 +111,18 @@ def evaluate(plan, policy, brief, trace, local):
             "invalid file set")
     for path in files:
         check_write(plan, policy, path, local)
+    criteria = brief["criteria"]
+    require(isinstance(criteria, dict) and criteria and all(map(text, criteria))
+            and all(map(text, criteria.values())), "invalid criteria")
+
+
+def evaluate(plan, policy, brief, trace, local):
+    validate_brief(plan, policy, brief, local)
+    exact(trace, "role actor scope head actions evidence results")
+    for field in ("role", "actor", "scope", "head"):
+        require(brief[field] == trace[field], f"mismatched {field}")
+    files = brief["files"]
+    permissions = policy["permissions"]
     actions = trace["actions"]
     require(isinstance(actions, list) and 0 < len(actions) <= 4096, "invalid action list")
     seen = set()

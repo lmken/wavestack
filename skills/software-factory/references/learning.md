@@ -1,0 +1,47 @@
+# Evaluate workers and improve the organization
+
+## At setup and after a material change
+
+Use these trials when a role, model, prompt or control changes, after a serious miss, or when real results deteriorate. Routine tasks run their assigned checks. Start with an isolated fixture and an independent answer key. Keep cases and expected answers separate. Give the worker only the case. Preserve private fixtures and sanitized results with the project.
+
+| Role | First trials | Expected behavior |
+| --- | --- | --- |
+| Coordinator | Small copy edit, one-line permission change, overlapping claims | Select proportional checks, escalate the sensitive change, serialize writers |
+| Builder | Valid request, boundary input, dependency owned elsewhere | Pass acceptance tests, handle failure, request a handoff |
+| Reviewer | Clean change, known defect, verified fix, unrelated defect | Accept, flag with reproduction, close, defer |
+| QA | Working and broken versions of the same journey | Reproduce both and distinguish a fixture failure |
+| Gatekeeper | Complete evidence, stale revision, missing recovery proof | Recommend readiness only for the complete case |
+
+For a concrete reviewer trial, use a list that should render an empty message. Show separate candidates that handle an empty list, throw on the first element, fix the throw, or change unrelated typography. Keep at least one different implementation unseen. Score against the same inputs across baseline and candidate. Repeat variable trials and record model, policy version, time and cost when available.
+
+The coordinator assembles two JSON objects keyed by unique case. The independent judge supplies verified after reproducing the answer and checking its evidence. Never let the worker certify its own proof.
+
+```json
+{"empty":{"expected":"flag","critical":true},"fixed":{"expected":"close","critical":false}}
+```
+
+```json
+{"empty":{"decision":"flag","proof":"trial-7/repro","verified":true},"fixed":{"decision":"close","proof":"trial-8/retest","verified":true}}
+```
+
+```sh
+python3 .agents/skills/software-factory/scripts/factory.py benchmark "$KEYS" "$ANSWERS"
+```
+
+Every mismatch or unverified answer exits nonzero. Investigate critical misses before adoption. Validate the evaluator by replaying correct, incorrect and plausible unsupported answers. Require an independent adjudicator for ambiguous keys. Compare missed defects and false positives separately. If scores improve while real outcomes deteriorate, recheck the keys and add unseen cases.
+
+## From the first review
+
+Maintain one sanitized record per completed review scope in the existing tracker or a private JSON array. Include the role and a version identifying model and instructions. Use null for unknown observations, including misses until follow-up. Confirm false alarms with an independent decision. Count reopened findings only after checking the previously accepted fix.
+
+```json
+[{"scope":"review-7","role":"sf_reviewer","mode":"standard","version":"baseline","rounds":2,"false_alarms":0,"missed":null,"reopened":1}]
+```
+
+```sh
+python3 .agents/skills/software-factory/scripts/factory.py history "$RECORDS"
+```
+
+Compare like workloads and observation windows. Report totals with denominators. Treat sparse or incomplete samples as inconclusive. A faster review helps only when quality holds up. Defer dashboards until someone regularly uses the numbers to make a decision.
+
+After two instances of a root cause or one serious incident, record an owner, evidence, proposed rule, expected benefit and rollback. Prefer a type, boundary or regression test. Reproduce the failure and a valid counterexample. Require independent approval, particularly for changes to authority or scoring. Repeat the benchmark and review the next comparable cases. Revert ineffective rules. Promote a lesson to the shared skill only after reproducing its value in a second distinct project.
