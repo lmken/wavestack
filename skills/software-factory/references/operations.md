@@ -20,6 +20,10 @@ Use [agent contracts](contracts.md) at assignment and handoff. Queue records are
 - QA independently reproduces the acceptance examples and meaningful failure paths on the candidate artifact. Record revision, environment, commands, duration, outcomes, redacted artifacts and limitations. For UI include real interactions, narrow and desktop layouts, accessibility and errors. For data include migration and recovery evidence. For sensitive operations verify authority and outcomes against isolated fixtures.
 - Gatekeeper verifies exact revision, scoped review receipt, required CI, artifact identity, unresolved blockers, permissions, rollback and release policy. A new commit invalidates the old verdict. Apply the delta review protocol. Missing evidence means pending. Never approve one's own work. Escalate consequential tradeoffs with options, recommendation and impact. Release only with explicit authority and monitor the resulting journey.
 
+## Merge order
+
+Use the [three scope questions](delivery.md) before allocating branches. For authorized PR work the coordinator creates branches, links each task and requirement, and lists only genuine prerequisites. Check the dependency graph for cycles before dispatch. Run independent changes in parallel. Integrate prerequisites first, refresh dependent branches against the merged base, rerun affected checks, and bind review evidence to the resulting head. If a parent changes the scope, revise the assignment before proceeding. Monitor CI and reviews, then close the task and update requirement history after verified integration. PR count is never a productivity target.
+
 ## Improve throughput
 
 Start with a single pilot and a cold review. Track elapsed time, test wait, retries, escaped defects, human interventions and cost per accepted requirement when available. Expand concurrency only when queueing and collisions stay manageable. Promote repeated failures to the strongest practical check, exercise a negative case, and assign an owner and expiry to exceptions.

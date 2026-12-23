@@ -6,6 +6,8 @@ Lite uses one short note covering scope, head, checks, reviewer, findings and di
 
 Coordinator records a scope ID and immutable packet in the PR or tracker. Include base and head SHAs (or a content manifest for dirty work), requirement IDs, changed paths, related read-only dependencies, acceptance cases, failure modes, explicit exclusions, required checks and risk policy. Use the requested scope. For a general PR review default to changed behavior and directly affected contracts. Inventory the complete diff first. Resolve material ambiguity before judging. Record decisions already made. Never silently expand the assignment.
 
+During scope freeze, apply the [three scope questions](delivery.md). Confirm each changed path traces to the primary outcome, prerequisites are explicit, the intermediate state works and recovery is feasible. Report concrete scope violations with the other findings. Size alone cannot block a PR or reopen a resolved review.
+
 ## Round one
 
 Delegate to a fresh reviewer who wrote none of the change. Give only the packet, relevant source and evidence, without builder conclusions. Use separate reviewers for distinct high-risk concerns with non-overlapping criteria. No edits. Require one complete pass across every assigned criterion. Verify evidence independently where possible. Report PASS, CHANGES or INCOMPLETE per criterion with proof or missing check. No finding quota.

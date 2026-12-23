@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from subprocess import TimeoutExpired
 
 import contracts
 from contracts import exact, require, text
@@ -39,8 +40,92 @@ def risk(plan, assignment, files):
     return "standard"
 
 
+def size_advice(lines):
+    require(type(lines) is int and lines >= 0, "expected nonnegative production lines")
+    if lines == 0:
+        return "support", "Inspect supporting, binary and mechanical changes directly."
+    if lines <= 50:
+        return "small", "Keep related work together."
+    if lines <= 150:
+        return "focused", "Review as one outcome."
+    if lines <= 300:
+        return "medium", "Consider splitting independently useful changes."
+    if lines <= 500:
+        return "large", "Explain in the PR why this scope belongs together."
+    return "exceptional", "Coordinator should assess decomposition before review."
+
+
+def pr_plan(plan, assignment):
+    brief = assignment["brief"]
+    details = assignment.get("pr", {})
+    require(isinstance(details, dict) and set(details) <= {
+        "task", "requirements", "depends_on", "estimate", "mechanical"
+    }, "invalid PR details")
+    task = details.get("task", brief["scope"])
+    require(text(task), "invalid primary task")
+    mapped = [key for key in brief["criteria"] if key in plan["requirements"]]
+    requirements = details.get("requirements", mapped)
+    dependencies = details.get("depends_on", [])
+    mechanical = details.get("mechanical", [])
+    for values in (requirements, dependencies, mechanical):
+        require(isinstance(values, list) and all(map(text, values))
+                and len(set(values)) == len(values), "expected distinct PR entries")
+    require(set(mapped) <= set(requirements) <= plan["requirements"].keys(), "invalid requirement IDs")
+    require(task not in dependencies, "task depends on itself")
+    require(set(mechanical) <= set(brief["files"]), "mechanical files must be assigned")
+    result = dict(task=task, requirements=requirements, depends_on=dependencies,
+                  mechanical=mechanical,
+                  jobs="Keep one reviewable outcome with its tests and docs. Flag unmet prerequisites.",
+                  anti_jobs="Avoid unrelated changes, artificial splits and PR count targets.",
+                  review="Check coherence, independent reviewability and the cost of splitting.")
+    if "estimate" in details:
+        band, advice = size_advice(details["estimate"])
+        result.update(estimate=details["estimate"], band=band, advice=advice)
+    return result
+
+
+def line_group(path, mechanical):
+    if path in mechanical:
+        return "mechanical"
+    parts = path.lower().split("/")
+    name = parts[-1]
+    if (name.endswith((".lock", ".lockb", ".sum")) or
+            name in {"package-lock.json", "pnpm-lock.yaml", "npm-shrinkwrap.json"}):
+        return "lockfiles"
+    if "generated" in parts or ".generated." in name or name.endswith(".min.js"):
+        return "generated"
+    if (set(parts[:-1]) & {"tests", "test", "__tests__", "spec"} or
+            re.search(r"(^test_|[._](test|spec)\.)", name)):
+        return "tests"
+    if "docs" in parts or name.endswith((".md", ".mdx", ".rst", ".txt")):
+        return "docs"
+    return "production"
+
+
+def measure(repo, base, head, mechanical):
+    # Keep ownership checks independent of this advisory rename detection.
+    stats = git(repo, "diff", "--numstat", "-z", "--find-renames=100%",
+                "--no-ext-diff", "--no-textconv", base, head, "--")
+    fields = iter(stats.split("\0"))
+    counts = dict(production=0, tests=0, docs=0, generated=0, lockfiles=0,
+                  mechanical=0, binary_files=0, pure_renames=0)
+    for entry in fields:
+        if not entry:
+            continue
+        added, deleted, path = entry.split("\t", 2)
+        if not path:
+            require(next(fields, None) and next(fields, None), "incomplete Git rename")
+            counts["pure_renames"] += 1
+        elif added == "-":
+            counts["binary_files"] += 1
+        else:
+            counts[line_group(path, mechanical)] += int(added) + int(deleted)
+    band, advice = size_advice(counts["production"])
+    return dict(**counts, band=band, advice=advice)
+
+
 def dispatch(plan, policy, assignment, local):
-    exact(assignment, "objective risk brief")
+    exact({k: v for k, v in assignment.items() if k != "pr"}, "objective risk brief")
     require(text(assignment["objective"]), "invalid objective")
     brief = assignment["brief"]
     contracts.validate_brief(plan, policy, brief, local)
@@ -51,7 +136,7 @@ def dispatch(plan, policy, assignment, local):
     if not files:
         denied = sorted(set(denied) | {"implement", "write"})
         allowed = [a for a in allowed if a not in denied]
-    return dict(role=policy["role"], scope=brief["scope"], actor=brief["actor"],
+    return dict(pr=pr_plan(plan, assignment), role=policy["role"], scope=brief["scope"], actor=brief["actor"],
                 objective=assignment["objective"], mode=mode, base=brief["head"],
                 jobs=policy["jobs" if files else "read_only_jobs"], allowed=allowed,
                 forbidden=denied, default="deny", files=files, criteria=brief["criteria"],
@@ -111,6 +196,13 @@ def verify(plan, policy, assignment, repo, head, trace, local):
         contracts.evaluate(plan, policy, dict(assignment["brief"], head=head), trace, local)
         writes = {e["path"] for e in trace["actions"] if e["action"] == "write"}
         require(set(paths) <= writes, "trace omitted observed writes")
+    if paths:
+        try:
+            report = measure(repo, card["base"], head, set(card["pr"]["mechanical"]))
+        except (OSError, TimeoutExpired, ValueError):
+            print("PR size unavailable. Assess decomposition from the diff.")
+        else:
+            print("PR size", json.dumps(report))
     print("PASS file scope only.", EVIDENCE[mode])
 
 
@@ -119,24 +211,36 @@ def summary(rows):
     seen = set()
     groups = {}
     for row in rows:
-        exact(row, "scope role mode version rounds false_alarms missed reopened")
+        optional = ("production_lines", "review_minutes", "conflicts", "ci_minutes",
+                    "agent_cost_cents", "lead_minutes")
+        require(isinstance(row, dict), "invalid history record")
+        exact({k: v for k, v in row.items() if k not in optional},
+              "scope role mode version rounds false_alarms missed reopened")
         require(all(text(row[k]) for k in ("scope", "role", "version")) and row["mode"] in MODES,
                 "bad history identity")
         require(row["scope"] not in seen, "duplicate review scope")
         seen.add(row["scope"])
         require(type(row["rounds"]) is int and row["rounds"] in (1, 2), "bad review rounds")
-        key = (row["role"], row["version"], row["mode"])
+        lines = row.get("production_lines")
+        band = size_advice(lines)[0] if lines is not None else None
+        key = (row["role"], row["version"], row["mode"], band)
         group = groups.setdefault(key, dict(reviews=0, rounds=0))
         group["reviews"] += 1
         group["rounds"] += row["rounds"]
-        for metric in ("false_alarms", "missed", "reopened"):
+        if band:
+            group["size"] = band
+        for metric in ("false_alarms", "missed", "reopened", *optional):
+            if metric not in row:
+                continue
             value = row[metric]
             stat = group.setdefault(metric, dict(observed=0, count=0))
             if value is not None:
                 require(type(value) is int and value >= 0, "bad history count")
+                if metric == "conflicts":
+                    require(value <= 1, "conflicts must be 0 or 1")
                 stat["observed"] += 1
                 stat["count"] += value
-    return [dict(role=r, version=v, mode=m, **stats) for (r, v, m), stats in groups.items()]
+    return [dict(role=r, version=v, mode=m, **stats) for (r, v, m, _), stats in groups.items()]
 
 
 def score(keys, answers):

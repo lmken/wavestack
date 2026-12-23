@@ -177,6 +177,67 @@ class FactoryTest(unittest.TestCase):
         data["brief"]["actor"] = "builder"
         self.run_cli("dispatch", self.record("task", data), success=False)
 
+    def test_pr_dispatch(self):
+        self.install()
+        assignment = self.assignment(["src/x.py"])
+        details = dict(task="T-2", requirements=["APP-1"], depends_on=["T-1"])
+        assignment["pr"] = details
+        for lines, band in [(0, "support"), (50, "small"), (51, "focused"), (150, "focused"),
+                            (151, "medium"), (300, "medium"), (301, "large"), (500, "large"),
+                            (501, "exceptional")]:
+            details["estimate"] = lines
+            card = json.loads(self.run_cli("dispatch", self.record("packet", assignment)))
+            self.assertEqual(card["pr"]["band"], band)
+            self.assertEqual(card["pr"]["depends_on"], ["T-1"])
+            self.assertEqual(card["mode"], "standard")
+        for invalid in [dict(depends_on=["T-2"]), dict(requirements=["BAD-1"]),
+                        dict(estimate=True), dict(mechanical=["outside"])]:
+            assignment["pr"] = dict(details, **invalid)
+            self.run_cli("dispatch", self.record("packet", assignment), success=False)
+
+    def test_size_is_advisory(self):
+        self.install()
+        repo = self.root / "repo"
+        repo.mkdir()
+
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "user.name=Fixture", "-c",
+                                            "user.email=fixture@example.org", "-c",
+                                            "commit.gpgSign=false", *args], cwd=repo,
+                                           text=True, timeout=10).strip()
+
+        git("init", "-q")
+        git("commit", "--allow-empty", "-qm", "baseline")
+        task = self.assignment([], git("rev-parse", "HEAD"))
+        task["pr"] = {"mechanical": ["src/moved.py"]}
+        files = {"src/main.py": 501, "tests/check.py": 21, "src/guide.md": 12,
+                 "src/schema.generated.ts": 999, "src/moved.py": 4, "src/yarn.lock": 6,
+                 "src/image.bin": 0}
+        for name, lines in files.items():
+            path = repo / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"x\n" * lines if lines else b"\0binary")
+        task["brief"]["files"] = list(files)
+        git("add", ".")
+        git("commit", "-qm", "feature")
+        head = git("rev-parse", "HEAD")
+        jobs = ["inspect_scope", "implement", "verify_change", "handoff"]
+        trace = dict(role="sf_product", actor="builder", scope="T-1", head=head,
+                     actions=[dict(action=j) for j in jobs] +
+                             [dict(action="write", path=name) for name in files],
+                     evidence={j: "run" for j in jobs}, results={"C1": "test"})
+        args = ("verify", self.record("task", task), "--repo", repo, "--head", head,
+                "--trace", self.record("trace", trace))
+        report = json.loads(self.run_cli(*args).split("PR size ")[1].splitlines()[0])
+        self.assertEqual(report["band"], "exceptional")
+        self.assertEqual(report["production"], 501)
+        for key, count in dict(generated=999, docs=12, mechanical=4, lockfiles=6,
+                               tests=21, binary_files=1).items():
+            self.assertEqual(report[key], count)
+        task["brief"]["files"].remove("src/schema.generated.ts")
+        self.record("task", task)
+        self.run_cli(*args, success=False)
+
     def test_observed_changes(self):
         self.install()
         repo = self.root / "candidate"
@@ -202,7 +263,7 @@ class FactoryTest(unittest.TestCase):
         self.run_cli(*args, success=False)
         task["brief"]["files"].append("src/old.md")
         self.record("task", task)
-        self.run_cli(*args)
+        self.assertIn('"pure_renames": 1', self.run_cli(*args))
         self.run_cli(*args[:-1], base, success=False)
         task["risk"] = "strict"
         self.record("task", task)
@@ -250,6 +311,12 @@ class FactoryTest(unittest.TestCase):
         report = json.loads(self.run_cli("history", self.record("rows", [review])))
         self.assertEqual(report[0]["missed"]["observed"], 0)
         self.assertEqual(report[0]["reopened"]["count"], 1)
+        measured = dict(review, scope="R2", production_lines=151, review_minutes=8, conflicts=0)
+        groups = json.loads(self.run_cli("history", self.record("rows", [review, measured])))
+        self.assertEqual(len(groups), 2)
+        self.assertEqual(groups[1]["size"], "medium")
+        self.assertEqual(groups[1]["review_minutes"], dict(count=8, observed=1))
+        self.run_cli("history", self.record("rows", [dict(measured, conflicts=2)]), success=False)
         self.run_cli("history", self.record("rows", [review, review]), success=False)
 
     def test_review(self):

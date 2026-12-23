@@ -5,11 +5,11 @@ description: >-
   engineering organization or specialist agent (or "bot") architecture in a new
   or existing repository. Covers machine-readable role contracts, jobs, anti-jobs,
   permissions, risk-based dispatch, Git scope checks, agent benchmarks, resumable work,
-  task routing, release gates and scoped independent PR review or re-review.
+  task decomposition, pull request sizing, merge order, release gates and scoped independent PR review or re-review.
 license: MIT
 metadata:
   category: engineering
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # Software Factory
@@ -31,6 +31,7 @@ For an upgrade, use the new skill from outside the project. Render setup with th
 
 ## Run an assignment
 
+- Default to one cohesive, independently reviewable outcome per PR. Keep related tests and documentation together. Use [decomposition and sizing](references/delivery.md) before dispatch and at review. Split only when the benefit outweighs the extra coordination.
 - Coordinator follows [operations](references/operations.md) to claim or resume work. Use [dispatch and verification](references/delivery.md) to freeze risk, generate a short brief and compare actual Git changes against assigned paths. Preserve host restrictions.
 - Workers follow their card and role contract. Resolve missing detail through [agent contracts](references/contracts.md). Escalate conflicts before acting.
 - For every mode obtain [independent review](references/review.md). Use a fresh subagent when available and authorized. Otherwise mark independence pending. Consolidate findings once and allow one targeted recheck.

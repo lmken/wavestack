@@ -45,3 +45,12 @@ python3 .agents/skills/software-factory/scripts/factory.py history "$RECORDS"
 Compare like workloads and observation windows. Report totals with denominators. Treat sparse or incomplete samples as inconclusive. A faster review helps only when quality holds up. Defer dashboards until someone regularly uses the numbers to make a decision.
 
 After two instances of a root cause or one serious incident, record an owner, evidence, proposed rule, expected benefit and rollback. Prefer a type, boundary or regression test. Reproduce the failure and a valid counterexample. Require independent approval, particularly for changes to authority or scoring. Repeat the benchmark and review the next comparable cases. Revert ineffective rules. Promote a lesson to the shared skill only after reproducing its value in a second distinct project.
+
+
+## Calibrate PR size
+
+Use existing telemetry when available. Optional integer fields in a history record are `production_lines` from verification, `review_minutes`, `conflicts` (1 if a merge conflict occurred, otherwise 0), `ci_minutes`, `agent_cost_cents` (USD) and `lead_minutes` from request to completed feature. Record feature lead time once on completion. Omit unavailable fields or use null. History groups observations by size band when supplied and retains unmeasured records separately.
+
+Compare review time, rounds, confirmed missed defects and conflict incidence per observed review within similar risk and workload groups. For cost and CI per completed requirement, use the tracker to aggregate unique runs across dependent PRs and divide by completed requirements. Avoid counting shared runs twice. Check whole-feature lead time before adjusting the soft ranges in project guidance. Keep the change only if quality holds and total effort improves.
+
+Benchmark the coordinator with a coupled fix plus tests, two tiny unrelated edits and a staged compatibility change. Expect one PR, separate outcomes and an ordered sequence respectively. Check that a large generated file never suppresses scope checks or forces artificial fragmentation.

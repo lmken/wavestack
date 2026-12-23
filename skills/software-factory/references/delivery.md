@@ -1,5 +1,27 @@
 # Assignment and change checks
 
+## Decompose before dispatch
+
+The coordinator gives each PR one primary task, one observable outcome and its requirement IDs. Reuse the task, assignment and PR description. Decide with three questions.
+
+1. **Coherence.** Does every change serve this outcome? Keep necessary tests, docs and generated outputs with the implementation. Route unrelated fixes or optional refactors to separate work.
+2. **Reviewability.** Can someone judge the diff against one set of acceptance examples, merge it after its prerequisites, and revert or repair it safely? Keep each intermediate revision functional. Separate a prerequisite only when it can stand on its own.
+3. **Proportionality.** Would splitting materially reduce review effort, conflicts or recovery risk? Keep tightly coupled edits together when extra branches, repeated CI or a longer dependency chain would cost more.
+
+For example, ship a parser fix, regression fixture and updated format example together. Separate an unrelated UI cleanup. For an incompatible data change, consider additive schema support, a resumable migration and retirement of the old path in that order. Each stage needs its own usable end state and recovery plan.
+
+## Advisory size guidance
+
+| Estimated production lines added plus deleted | Coordinator action |
+| --- | --- |
+| 1–50 | Keep a small change together. |
+| 51–150 | A useful starting range for focused work. |
+| 151–300 | Consider independent deliverables. |
+| 301–500 | Explain in the existing PR description why the scope belongs together. |
+| Over 500 | Assess decomposition before review. Keep a cohesive change intact when splitting makes integration less safe. |
+
+These prompts carry no approval step or size rejection. Keep small unrelated changes separate. Never split solely to meet a number. Risk and authorization rules apply at every size.
+
 ## Decide once
 
 The coordinator sets a minimum risk in trusted storage before assigning work. Classify by behavior first. Recheck the actual diff and raise the floor if effects change. Workers cannot lower it.
@@ -20,6 +42,7 @@ Use the trusted project root and its installed scripts. The JSON assignment belo
 {
   "risk": "standard",
   "objective": "Show an empty list message without changing sorting",
+  "pr": {"task": "T-1", "requirements": ["APP-1"], "depends_on": [], "estimate": 35},
   "brief": {
     "role": "sf_product", "actor": "builder-1", "builder": "builder-1",
     "scope": "APP-1-list", "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -32,6 +55,8 @@ Use the trusted project root and its installed scripts. The JSON assignment belo
 ```sh
 python3 .agents/skills/software-factory/scripts/factory.py dispatch "$ASSIGNMENT"
 ```
+
+The optional `pr` object lets the coordinator reuse tracker data. Omit it when the scope already identifies the primary task and criteria keys match requirements. Otherwise carry the primary task and registry IDs explicitly or link the authoritative tracker in the PR. List prerequisite task IDs in merge order in `depends_on`. Omit `estimate` when unknown. For a mechanical transformation, list exact assigned paths in `mechanical`. The card carries this context without adding actions to the worker trace.
 
 Send the generated card, applicable local restrictions and evidence locations to the worker. Use the same card on any host. Apply runtime permissions separately. Stop on a conflict, missing authority or an unmapped path. A worker needs only its contract, card and relevant project instructions. Coordinators own the full process.
 
@@ -46,3 +71,6 @@ python3 .agents/skills/software-factory/scripts/factory.py verify "$ASSIGNMENT" 
 For Lite omit the trace option. Otherwise use the [trace format](contracts.md) with the final head. The verifier checks the base-to-head change set, index, working files and nonignored new files, counting renames as delete plus add. Uncommitted work blocks certification. Commit authorized changes or reproduce on an isolated clean branch. Preserve unrelated edits. Resolve conflicts by splitting work or having the coordinator issue a replacement assignment. Re-run on the integrated revision with reviewed ownership for each contribution. Never widen a role to cover another worker's files.
 
 Exit zero covers scope and supplied trace consistency only. Run the appropriate tests and [independent review](review.md) separately. Git cannot reconstruct reverted intermediate actions, ignored files, unobserved tool calls or individual authorship in a shared checkout. Where Git is unavailable, capture before and after manifests and check changed names manually. Report automated scope verification as pending.
+
+
+For a clean changed candidate, verification prints a PR size estimate from Git additions and deletions. Path conventions separate common tests, documentation, generated files and lockfiles. Exact renames and binaries are file counts. Other text defaults to production. Check unusual file layouts manually. Every category remains in scope and under review. Compare planned and observed scope before requesting review. If the work has grown, rerun the three questions in the existing handoff.
