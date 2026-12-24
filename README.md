@@ -51,7 +51,7 @@ Writing, auditing, and packaging reusable agent skills.
 ### Engineering
 Coordinating software development, testing, review, and release.
 
-- [`software-factory`](skills/software-factory/SKILL.md) — Set up specialist agent or bot teams with machine-readable jobs, anti-jobs, permissions, automated evaluations, and independent review.
+- [`software-factory`](skills/software-factory/SKILL.md): Set up specialist agent or bot teams with machine-readable jobs, anti-jobs, permissions, automated evaluations, and independent review.
 
 ## Install skills into a project
 
