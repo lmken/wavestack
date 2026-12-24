@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/banner.png" alt="wavestack: A categorized collection of skills for AI agents" width="100%"></p>
+
 # wavestack
 
 A categorized collection of [Agent Skills](https://agentskills.io/specification) for AI agents, paired with a zero-dependency CLI to list, read, install, and validate them.
