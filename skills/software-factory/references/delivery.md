@@ -61,7 +61,7 @@ python3 .agents/skills/software-factory/scripts/factory.py dispatch "$ASSIGNMENT
 
 The optional `pr` object lets the coordinator reuse tracker data. Omit it when the scope already identifies the primary task and criteria keys match requirements. Otherwise carry the primary task and registry IDs explicitly or link the authoritative tracker in the PR. List prerequisite task IDs in merge order in `depends_on`. Omit `estimate` when unknown. For a mechanical transformation, list exact assigned paths in `mechanical`. The card carries this context without adding actions to the worker trace.
 
-Send the generated card, applicable local restrictions and evidence locations to the worker. Use the same card on any host. Apply runtime permissions separately. Stop on a conflict, missing authority or an unmapped path. A worker needs only its contract, card and relevant project instructions. Coordinators own the full process.
+Send the compact JSON card, local restrictions and evidence locations once. Link to supporting evidence instead of copying full logs or the coordinator transcript. Use the same card on any host. Apply runtime permissions separately. Stop on a conflict, missing authority or an unmapped path. A worker needs only its contract, card and relevant project instructions. Coordinators own the full process.
 
 ## Verify actual changes
 

@@ -43,7 +43,7 @@ def risk(plan, assignment, files):
     if kind and 0 < len(files) <= 2:
         # The coordinator must confirm semantics again on the actual diff.
         if any(re.search(r"\bapi\b|schema|database|privacy|access control|config|fixture|snapshot",
-                         signal, re.I) for signal in signals):
+                         signal.replace("_", " "), re.I) for signal in signals):
             return "standard"
         if kind == "style" and all(p.lower().endswith((".css", ".scss")) for p in files):
             return "lite"
@@ -386,7 +386,7 @@ def run(args, plan, read, local, registry):
                                   pr=card["pr"]), indent=2))
             return
         if args.mode == "dispatch":
-            print(json.dumps(dispatch(plan, policy, assignment, local), indent=2))
+            print(json.dumps(dispatch(plan, policy, assignment, local), separators=(",", ":")))
         elif args.mode == "docs":
             card = dispatch(plan, policy, assignment, local)
             check_docs(card["documentation"], args.repo, card["base"], args.head,

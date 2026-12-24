@@ -92,6 +92,10 @@ npx wavestack install asciify --force              # overwrite an existing copy
 
 `install` never overwrites an existing skill folder unless you pass `--force`, and it checks every conflict before writing anything. Every command supports `--help`, and errors tell you what to run instead.
 
+## Evaluations
+
+From a source checkout, run `npm run evals` with Python 3.10+ and Git. The [evaluation guide](https://github.com/lmken/wavestack/tree/main/evals) covers offline checks, capability trials and paired comparisons. The full suite stays out of installed skills and the npm tarball.
+
 ## Standards
 
 Every skill in wavestack follows [`waveskill`](skills/waveskill/SKILL.md), which combines the [Agent Skills specification](https://agentskills.io/specification), Anthropic's skill-authoring best practices, frontmatter and trigger discipline, portability and leak checks, and automated validation through `npm run check`.

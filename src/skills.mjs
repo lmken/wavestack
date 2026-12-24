@@ -1,6 +1,6 @@
 // wavestack core: discover, read, validate, and install bundled skills.
 // Zero dependencies. Node >= 18.
-import { existsSync, readdirSync, readFileSync, statSync, mkdirSync, cpSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, lstatSync, mkdirSync, copyFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -146,12 +146,26 @@ function categoryOf(data) {
 
 // ---------- discovery ----------
 
+// Share npm's exact file allowlist. Never recursively install a working tree.
+const published = new Set(readPackage().files);
+
+function bundledFiles({ slug, dir }) {
+  const prefix = "skills/" + slug + "/";
+  const files = [...published].filter((f) => f.startsWith(prefix)).map((f) => f.slice(prefix.length));
+  const actual = new Set(listFilesRecursive(dir));
+  if (!files.includes("SKILL.md") || files.some((f) => !actual.has(f))) {
+    throw new WavestackError("Incomplete skill bundle.", "Check package.json files and reinstall.", "BAD_BUNDLE");
+  }
+  return files.sort();
+}
+
 function listFilesRecursive(dir, base = dir) {
   const out = [];
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
+    if (e.name === "__pycache__" || e.name === ".DS_Store") continue;
     if (e.isDirectory()) out.push(...listFilesRecursive(p, base));
-    else out.push(relative(base, p).split(sep).join("/"));
+    else if (e.isFile()) out.push(relative(base, p).split(sep).join("/"));
   }
   return out.sort();
 }
@@ -162,7 +176,7 @@ export function listSkills(skillsDir = SKILLS_DIR) {
   for (const e of readdirSync(skillsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (!e.isDirectory()) continue;
     const file = join(skillsDir, e.name, "SKILL.md");
-    if (!existsSync(file)) continue;
+    if (!published.has("skills/" + e.name + "/SKILL.md") || !lstatSync(file, { throwIfNoEntry: false })?.isFile()) continue;
     const raw = readFileSync(file, "utf8");
     let data = {};
     try { data = parseFrontmatter(raw).data; } catch { data = {}; }
@@ -210,7 +224,7 @@ export function getSkill(name, skillsDir = SKILLS_DIR) {
   const raw = readFileSync(s.file, "utf8");
   let body = raw;
   try { body = parseFrontmatter(raw).body; } catch {}
-  const files = listFilesRecursive(s.dir).filter((f) => f !== "SKILL.md");
+  const files = bundledFiles(s).filter((f) => f !== "SKILL.md");
   return { ...s, content: raw, body, files };
 }
 
@@ -246,7 +260,7 @@ export function installSkills({ selection, all = false, category, dir, dryRun = 
   const plan = chosen.map((s) => {
     const to = join(targetDir, s.slug);
     const exists = existsSync(to);
-    return { name: s.slug, from: s.dir, to, exists };
+    return { name: s.slug, from: s.dir, to, exists, files: bundledFiles(s) };
   });
   const conflicts = plan.filter((p) => p.exists);
   if (conflicts.length && !force) {
@@ -261,13 +275,17 @@ export function installSkills({ selection, all = false, category, dir, dryRun = 
     name: p.name,
     to: p.to,
     action: dryRun ? (p.exists ? "would-overwrite" : "would-install") : p.exists ? "overwrite" : "install",
-    files: listFilesRecursive(p.from),
+    files: p.files,
   }));
   if (!dryRun) {
     mkdirSync(targetDir, { recursive: true });
     for (const p of plan) {
       if (p.exists) rmSync(p.to, { recursive: true, force: true });
-      cpSync(p.from, p.to, { recursive: true });
+      for (const file of p.files) {
+        const dest = join(p.to, file);
+        mkdirSync(dirname(dest), { recursive: true });
+        copyFileSync(join(p.from, file), dest);
+      }
     }
   }
   return { dryRun, targetDir, installed };
@@ -282,13 +300,18 @@ const SPEC_TOP_LEVEL = new Set(["name", "description", "license", "compatibility
 /** Validate every skill folder under skillsDir. Returns { ok, skills: [{ slug, errors, warnings }] }. */
 export function validateSkills(skillsDir = SKILLS_DIR) {
   const results = [];
+  const bundled = resolve(skillsDir) === SKILLS_DIR;
   const dirs = readdirSync(skillsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
   for (const slug of dirs) {
     const errors = [];
     const warnings = [];
     const dir = join(skillsDir, slug);
     const file = join(dir, "SKILL.md");
-    if (!existsSync(file)) { results.push({ slug, errors: ["missing SKILL.md"], warnings }); continue; }
+    if (bundled && !published.has("skills/" + slug + "/SKILL.md")) {
+      results.push({ slug: "(package)", errors: ["Unlisted skill. Review package.json files."], warnings });
+      continue;
+    }
+    if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) { results.push({ slug, errors: ["missing regular SKILL.md"], warnings }); continue; }
     const raw = readFileSync(file, "utf8");
     let parsed;
     try { parsed = parseFrontmatter(raw); } catch (e) { results.push({ slug, errors: ["invalid frontmatter: " + e.message], warnings }); continue; }
@@ -323,18 +346,31 @@ export function validateSkills(skillsDir = SKILLS_DIR) {
     if (d.category !== undefined) warnings.push("top-level 'category' is not a spec field; use metadata.category");
     for (const k of Object.keys(d)) if (!SPEC_TOP_LEVEL.has(k) && k !== "category") warnings.push("top-level '" + k + "' is not a standard Agent Skills field; custom fields belong under metadata");
     if (!parsed.body.trim()) errors.push("SKILL.md body is empty");
-    // leaks: every text file in the skill folder
+    // Scan reviewed files only. Keep names of unlisted files out of logs.
     for (const f of listFilesRecursive(dir)) {
+      if (bundled && !published.has("skills/" + slug + "/" + f)) {
+        errors.push("Unlisted file. Move private artifacts outside skills or list reviewed files in package.json.");
+        continue;
+      }
       const p = join(dir, f);
-      if (statSync(p).size > 5_000_000) continue;
+      if (lstatSync(p).size > 5_000_000) continue;
       const buf = readFileSync(p);
       if (buf.includes(0)) continue; // binary
       const lower = buf.toString("utf8").toLowerCase();
-      for (const pat of LEAK_PATTERNS) if (containsLeakPattern(lower, pat)) errors.push(f + " contains a personal/internal string: '" + pat + "'");
-      const fl = f.toLowerCase();
-      for (const pat of LEAK_PATTERNS) if (containsLeakPattern(fl, pat)) errors.push("file name '" + f + "' contains a personal/internal string: '" + pat + "'");
+      if (LEAK_PATTERNS.some((pat) => containsLeakPattern(lower, pat) || containsLeakPattern(f, pat))) {
+        errors.push("A skill file or its name contains a personal/internal string.");
+      }
     }
     results.push({ slug, errors, warnings });
+  }
+  if (bundled) {
+    // npm includes root README and license variants even when omitted from files.
+    if (readdirSync(PACKAGE_ROOT).some((f) => /^(readme|licen[cs]e|copying)(\.|$)/i.test(f) && !published.has(f))) {
+      results.push({ slug: "(package)", errors: ["Unlisted root README or license variant. Move it before packing."], warnings: [] });
+    }
+    if ([...published].some((f) => !lstatSync(join(PACKAGE_ROOT, f), { throwIfNoEntry: false })?.isFile())) {
+      results.push({ slug: "(package)", errors: ["Missing or non-regular file listed in package.json."], warnings: [] });
+    }
   }
   if (!dirs.length) results.push({ slug: "(none)", errors: ["no skill folders found in " + skillsDir], warnings: [] });
   return { ok: results.every((r) => r.errors.length === 0), skillsDir, skills: results };

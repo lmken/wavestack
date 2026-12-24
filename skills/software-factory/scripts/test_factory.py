@@ -216,7 +216,9 @@ class FactoryTest(unittest.TestCase):
         for path, expected in [("src/help.md", "lite"), ("src/x.py", "standard"),
                                ("src/private/x.md", "strict"), ("src/payment.py", "strict")]:
             data = self.assignment([path])
-            card = json.loads(self.run_cli("dispatch", self.record("task", data)))
+            output = self.run_cli("dispatch", self.record("task", data))
+            card = json.loads(output)
+            self.assertEqual(output.strip(), json.dumps(card, separators=(",", ":")))
             self.assertEqual(card["mode"], expected)
             self.assertEqual(card["files"], [path])
         data = self.assignment([])

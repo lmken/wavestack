@@ -12,7 +12,7 @@ Thanks for adding a skill. The short version: copy the template, fill in the fro
    The template lives in `templates/`, outside `skills/`, so skill discovery tools such as `npx skills add` don't pick it up as a real skill.
 2. Set `name` to the folder name and write the `description`.
 3. Set `metadata.category` to one of the categories below.
-4. Put helper files the skill needs (scripts, references, assets) inside the same folder and link them with relative paths.
+4. Put helpers inside the skill folder and link them with relative paths. Add every reviewed file, including `SKILL.md`, by exact path to `files` in `package.json`. This list controls npm packaging and CLI installation. Keep private data, credentials and local outputs outside the repository.
 5. Add the skill to the table in `README.md`.
 6. Run the checks:
    ```sh
