@@ -1,7 +1,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +9,7 @@ import { parseFrontmatter, validateSkills, containsLeakPattern } from "../src/sk
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = join(ROOT, "bin", "wavestack.mjs");
-const ALL = ["asciify", "distortion-waves", "evals", "hdr-video-glow", "humanize", "inbox-injection-screening", "job-application-playbook", "liquid-glass-refraction", "pixel-art-craft", "read-x-post", "software-factory", "waveskill"];
+const ALL = ["asciify", "distortion-waves", "eval-builder", "hdr-video-glow", "humanize", "inbox-injection-screening", "job-application-playbook", "liquid-glass-refraction", "pixel-art-craft", "read-x-post", "software-factory", "waveskill"];
 
 let cwd;
 beforeEach(() => { cwd = mkdtempSync(join(tmpdir(), "wavestack-test-")); });
@@ -330,4 +330,26 @@ test("engineering category installs the complete Software Factory skill", () => 
   ]) {
     assert.equal(readFileSync(join(target, file), "utf8"), readFileSync(join(ROOT, "skills", "software-factory", file), "utf8"));
   }
+});
+
+test("eval-builder replaces evals while preserving the old CLI spelling", () => {
+  const current = run("show", "eval-builder", "--json");
+  assert.equal(current.code, 0, current.err);
+  assert.equal(JSON.parse(current.out).name, "eval-builder");
+  assert.equal(run("show", "evals", "--json").out, current.out);
+  assert.equal(run("install", "evals", "--dir", "skills").code, 0);
+  assert.deepEqual(readdirSync(join(cwd, "skills")), ["eval-builder"]);
+  assert.equal(run("install", "eval-builder", "--dir", "skills").code, 1);
+});
+
+test("a previous evals install survives a forced upgrade", () => {
+  mkdirSync(join(cwd, "evals", "scripts"), { recursive: true });
+  writeFileSync(join(cwd, "evals", "scripts", "evals.py"), "");
+  const old = join(cwd, "evals", "SKILL.md");
+  writeFileSync(old, "local edits");
+  const result = run("install", "--all", "--force", "--dir", ".");
+  assert.equal(result.code, 1);
+  assert.match(result.err, /renamed to 'eval-builder'/);
+  assert.deepEqual(readdirSync(cwd), ["evals"]);
+  assert.equal(readFileSync(old, "utf8"), "local edits");
 });

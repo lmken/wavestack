@@ -1,5 +1,6 @@
-"""Validate JSONL cases, score saved observations, or compare two matched runs."""
+"""Validate cases, challenge exact graders, score observations, or compare runs."""
 import argparse
+from collections import Counter
 import json
 import re
 import sys
@@ -64,6 +65,57 @@ def case(_, row):
     return row
 
 
+def accepts(case, output):
+    return output in case["accept"]
+
+
+def audit(cases, path):
+    """Replay labeled controls. Never execute submissions or print sample values."""
+    groups = {}
+
+    def probe(key, row):
+        require(key in cases and "accept" in cases[key], "expected an exact case")
+        labels = row.pop("groups", [])
+        require(isinstance(labels, list) and all(map(text, labels)), "expected group names")
+        groups[key] = set(labels)
+        reserve = row.pop("reserve", False)
+        require(type(reserve) is bool and not (reserve and cases[key].get("critical")),
+                "reserve must be boolean and critical cases must stay active")
+        require(set(row) == {"valid", "faults"}, "expected valid and faults")
+        good, bad = row["valid"], row["faults"]
+        require(isinstance(good, list) and good, "expected valid examples")
+        require(isinstance(bad, dict) and bad and all(re.fullmatch(r"[A-Za-z0-9._-]+", f) for f in bad),
+                "expected named faults")
+        alternatives = cases[key]["accept"]
+        if any(v != alternatives[0] for v in alternatives):
+            require(any(v != good[0] for v in good), "include a distinct valid alternative")
+        caught = sorted(f for f, v in bad.items() if not accepts(cases[key], v))
+        return dict(caught=caught, escaped=sorted(bad.keys() - set(caught)),
+                    rejected=[i for i, v in enumerate(good, 1) if not accepts(cases[key], v)],
+                    reserve=reserve)
+
+    checks = read(path, "controls", probe)
+    require(checks.keys() == cases.keys(), "controls: missing cases")
+    active = {k: set(v["caught"]) for k, v in checks.items() if not v["reserve"]}
+    spare = {k: set(v["caught"]) for k, v in checks.items() if v["reserve"]}
+    require(active, "expected an active case")
+    failed = [k for k, v in checks.items() if v["escaped"] or v["rejected"]]
+    counts = Counter(f for hits in active.values() for f in hits)
+    represented = Counter(label for k in active for label in groups[k])
+    best = None
+    for new, hits in spare.items():
+        gain = hits - counts.keys()
+        if failed or not gain or (best and len(gain) <= len(best["gain"])):
+            continue
+        for old, previous in active.items():
+            if cases[old].get("critical") or any(counts[f] == 1 for f in previous - hits):
+                continue
+            if all(represented[g] > 1 for g in groups[old] - groups[new]):
+                best = dict(remove=old, add=new, gain=sorted(gain))
+                break
+    return dict(checks=checks, failed=failed, covered=len(counts), swap=best)
+
+
 def score(cases, path, role):
     def observe(key, row):
         require(key in cases, "unknown case")
@@ -72,7 +124,7 @@ def score(cases, path, role):
             return "error"
         if "accept" in cases[key]:
             require(set(row) == {"output"}, "expected output")
-            passed = row["output"] in cases[key]["accept"]
+            passed = accepts(cases[key], row["output"])
         else:
             require(set(row) == {"passed", "evidence"} and type(row["passed"]) is bool
                     and text(row["evidence"]), "expected boolean passed and review evidence")
@@ -93,7 +145,8 @@ def score(cases, path, role):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command, files in {"validate": ["cases"], "run": ["cases", "observations"],
+    for command, files in {"validate": ["cases"], "audit": ["cases", "controls"],
+                           "run": ["cases", "observations"],
                            "compare": ["cases", "baseline", "candidate"]}.items():
         sub = commands.add_parser(command)
         for name in files:
@@ -101,7 +154,9 @@ def main():
     args = parser.parse_args()
     cases = read(args.cases, "cases", case)
     report = {"cases": len(cases)}
-    if args.command == "run":
+    if args.command == "audit":
+        report.update(audit(cases, args.controls))
+    elif args.command == "run":
         report.update(score(cases, args.observations, "observations"))
     elif args.command == "compare":
         before = score(cases, args.baseline, "baseline")

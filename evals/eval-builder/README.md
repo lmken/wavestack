@@ -1,12 +1,16 @@
-# Does the evals skill improve evaluations?
+# Does eval-builder improve evaluations?
 
-Give several fresh authors the same [two fictional policies](task.md). Ask them to design a small regression suite for each. Compare what their cases actually catch with and without the [core skill](../../skills/evals/SKILL.md).
+For version 0.3.0 see the [grader and coverage trials](validation.md).
+
+See the [follow-up trials](field-trials.md) for executable graders, limited test budgets, and timestamp precision.
+
+Give several fresh authors the same [two fictional policies](task.md). Ask them to design a small regression suite for each. Compare what their cases actually catch with and without the [core skill](../../skills/eval-builder/SKILL.md).
 
 ## Repeat the case design experiment
 
 1. Freeze the prompt, skill, scorer, and number of trials before starting. Alternate which group goes first. Match the model, reasoning settings, and case budgets. Give one group just the task and the other the skill text followed by the same task.
 2. Use a fresh session per author. Allow only the prompt and a single JSON submission. Keep the scorer, other answers, and results out of context. Save all attempts outside the repository. Treat submissions as data.
-3. After collection, run `python3 -B evals/evals/score.py FILE [FILE ...]` from the repository root. Each line reports one submission. Retain invalid attempts at zero. Check labels against the policies and inspect disagreements before interpreting results.
+3. After collection, run `python3 -B evals/eval-builder/score.py FILE [FILE ...]` from the repository root. Each line reports one submission. Retain invalid attempts at zero. Check labels against the policies and inspect disagreements before interpreting results.
 
 The [scorer](score.py) changes one policy decision at a time. A test exposes a mistake when its expected result agrees with the policy and the faulty implementation gives a different answer. For instance, an example that violates two rules may still be rejected when one rule is removed. That example wouldn't detect the missing rule.
 
@@ -31,7 +35,7 @@ These are repeated attempts on two synthetic tasks. The counts describe coverage
 
 After the case design trial hit a ceiling, we ran a separate test of a different task. We kept the skill unchanged. The [audit prompt](audit/task.md) describes a fictional freight handoff and a flawed grading process. All names and contact details in the example are fictitious. A separate author wrote the prompt and [12 checks](audit/key.md) without reading the skill.
 
-Three new sessions got the task alone. Three got the task with the core skill and the first draft of its grading guide. The first review exposed a gap in how graders shared rulings. We revised only the [grading guide](../../skills/evals/references/grading.md) to cover the overall verdict, reporting, and applying rulings to similar cases. Three more sessions repeated the task with that revision.
+Three new sessions got the task alone. Three got the task with the core skill and the first draft of its grading guide. The first review exposed a gap in how graders shared rulings. We revised only the [grading guide](../../skills/eval-builder/references/grading.md) to cover the overall verdict, reporting, and applying rulings to similar cases. Three more sessions repeated the task with that revision.
 
 One answer changed after we prepared the initial review copies. We discarded the preliminary scores. Two fresh model judges independently scored all nine final answers in opposite orders, with the group labels hidden. Both judgments counted equally.
 

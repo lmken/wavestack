@@ -4,9 +4,9 @@ Run `npm run evals` from a source checkout with Git and Python 3.10+. No account
 
 ## Evals
 
-The [evals skill](../skills/evals/SKILL.md) helps people design and check evaluations. Run `python3 -B -m unittest discover -s test` with Node.js installed to exercise its offline helper through a clean CLI install. The [scorer tests](evals/test_score.py) run separately under `npm run evals`.
+The [eval-builder skill](../skills/eval-builder/SKILL.md) helps people design and check evaluations. Run `python3 -B -m unittest discover -s test` with Node.js installed to exercise its offline helper through a clean CLI install. The [scorer tests](eval-builder/test_score.py) run separately under `npm run evals`.
 
-The [case design exercise](evals/task.md) measures which mistakes an author's test cases catch. See the [trial procedure and findings](evals/README.md) before interpreting results. The automated tests check the scorer. Measuring the skill's effect requires fresh authors.
+The [case design exercise](eval-builder/task.md) measures which mistakes an author's test cases catch. See the [trial procedure and findings](eval-builder/README.md) before interpreting results. The automated tests check the scorer. Measuring the skill's effect requires fresh authors.
 
 ## Software Factory
 

@@ -5,8 +5,13 @@
   "regression": "evals",
   "skills": {
     "evals": {
-      "version": "0.1.0",
-      "commands": ["validate", "run", "compare"]
+      "alias_of": "eval-builder",
+      "version": "0.3.0",
+      "commands": ["validate", "run", "compare", "audit"]
+    },
+    "eval-builder": {
+      "version": "0.3.0",
+      "commands": ["validate", "run", "compare", "audit"]
     },
     "software-factory": {
       "version": "0.5.0",

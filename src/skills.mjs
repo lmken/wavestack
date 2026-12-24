@@ -214,6 +214,8 @@ export function assertSkillName(name) {
 
 export function getSkill(name, skillsDir = SKILLS_DIR) {
   assertSkillName(name);
+  // Keep existing CLI invocations working without listing or installing a second copy.
+  if (name === "evals" && skillsDir === SKILLS_DIR) name = "eval-builder";
   const skills = listSkills(skillsDir);
   const s = skills.find((x) => x.slug === name || x.name === name);
   if (!s) {
@@ -257,6 +259,13 @@ export function installSkills({ selection, all = false, category, dir, dryRun = 
     chosen = [s];
   }
   const targetDir = resolve(cwd, dir || DEFAULT_INSTALL_DIR);
+  // Never create two active copies or remove an older installation with --force.
+  if (skillsDir === SKILLS_DIR && chosen.some((s) => s.slug === "eval-builder") &&
+      existsSync(join(targetDir, "evals", "SKILL.md")) &&
+      existsSync(join(targetDir, "evals", "scripts", "evals.py"))) {
+    throw new WavestackError("The skill 'evals' was renamed to 'eval-builder'. Nothing was installed.",
+      "Move the old evals folder outside this skills directory before installing, or use --dir.", "RENAMED");
+  }
   const plan = chosen.map((s) => {
     const to = join(targetDir, s.slug);
     const exists = existsSync(to);

@@ -51,7 +51,7 @@ Writing, auditing, and packaging reusable agent skills.
 ### Engineering
 Coordinating software development, testing, review, and release.
 
-- [`evals`](skills/evals/SKILL.md): Design test cases, check how well a grader catches mistakes, and compare two versions of a prompt, agent, or workflow.
+- [`eval-builder`](skills/eval-builder/SKILL.md): Design cases, challenge graders with valid and faulty answers, and find swaps that catch more defects.
 - [`software-factory`](skills/software-factory/SKILL.md): Verify Git changes, tests, and documentation with independent review. Add specialist teams or unattended routing as needed.
 
 ## Install skills into a project
@@ -96,6 +96,8 @@ npx wavestack install asciify --force              # overwrite an existing copy
 `install` never overwrites an existing skill folder unless you pass `--force`, and it checks every conflict before writing anything. Every command supports `--help`, and errors tell you what to run instead.
 
 ## Evaluations
+
+Install the skill with `npx wavestack install eval-builder`. The CLI still accepts the previous name, `evals`. To upgrade an existing installation, move the old `evals` folder outside your skills directory first. Then install `eval-builder` and reapply any local edits.
 
 From a source checkout, run `npm run evals` with Python 3.10+ and Git. The [evaluation guide](https://github.com/lmken/wavestack/tree/main/evals) covers offline checks, capability trials, and paired comparisons. The full suite stays out of installed skills and the npm tarball.
 

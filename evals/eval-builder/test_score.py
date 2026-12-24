@@ -1,4 +1,4 @@
-"""Run with python3 -B -m unittest discover -s evals/evals."""
+"""Run with python3 -B -m unittest discover -s evals/eval-builder."""
 
 import itertools
 import json
