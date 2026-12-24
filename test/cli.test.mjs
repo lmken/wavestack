@@ -9,7 +9,7 @@ import { parseFrontmatter, validateSkills, containsLeakPattern } from "../src/sk
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = join(ROOT, "bin", "wavestack.mjs");
-const ALL = ["asciify", "distortion-waves", "hdr-video-glow", "humanize", "inbox-injection-screening", "job-application-playbook", "liquid-glass-refraction", "pixel-art-craft", "read-x-post", "software-factory", "waveskill"];
+const ALL = ["asciify", "distortion-waves", "evals", "hdr-video-glow", "humanize", "inbox-injection-screening", "job-application-playbook", "liquid-glass-refraction", "pixel-art-craft", "read-x-post", "software-factory", "waveskill"];
 
 let cwd;
 beforeEach(() => { cwd = mkdtempSync(join(tmpdir(), "wavestack-test-")); });

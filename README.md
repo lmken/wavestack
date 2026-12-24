@@ -51,6 +51,7 @@ Writing, auditing, and packaging reusable agent skills.
 ### Engineering
 Coordinating software development, testing, review, and release.
 
+- [`evals`](skills/evals/SKILL.md): Design test cases, check how well a grader catches mistakes, and compare two versions of a prompt, agent, or workflow.
 - [`software-factory`](skills/software-factory/SKILL.md): Verify Git changes, tests, and documentation with independent review. Add specialist teams or unattended routing as needed.
 
 ## Install skills into a project

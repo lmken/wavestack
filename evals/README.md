@@ -2,6 +2,12 @@
 
 Run `npm run evals` from a source checkout with Git and Python 3.10+. No accounts, model calls or third-party packages are required. CI also runs the installed-skill CLI tests. A regression blocks publication. Live capability experiments stay separate and require a budget.
 
+## Evals
+
+The [evals skill](../skills/evals/SKILL.md) helps people design and check evaluations. Run `python3 -B -m unittest discover -s test` with Node.js installed to exercise its offline helper through a clean CLI install. The [scorer tests](evals/test_score.py) run separately under `npm run evals`.
+
+The [case design exercise](evals/task.md) measures which mistakes an author's test cases catch. See the [trial procedure and findings](evals/README.md) before interpreting results. The automated tests check the scorer. Measuring the skill's effect requires fresh authors.
+
 ## Software Factory
 
 - [Control scenarios](software-factory/test_controls.py) exercise routing, cost decisions, ownership, independent review and delivery. Delivery cases use disposable Git repositories. Run one group with `cd evals/software-factory && python3 -B -m unittest -v test_controls.Delivery`.

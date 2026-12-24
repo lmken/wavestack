@@ -4,6 +4,10 @@
   "compare": "evals/shared/compare.py",
   "regression": "evals",
   "skills": {
+    "evals": {
+      "version": "0.1.0",
+      "commands": ["validate", "run", "compare"]
+    },
     "software-factory": {
       "version": "0.5.0",
       "commands": ["dispatch", "verify", "docs", "benchmark", "history", "activate", "eval"]

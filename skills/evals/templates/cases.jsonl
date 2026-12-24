@@ -1,0 +1,3 @@
+{"id":"route","input":"Send the bill to accounts payable.","accept":["accounts-payable","AP"]}
+{"id":"consent","input":"Can I see a draft before you send it?","accept":[false],"critical":true}
+{"id":"handoff","input":"The editor will approve the draft by Friday.","rubric":"Preserve the actor, action, and deadline without claiming approval already happened."}

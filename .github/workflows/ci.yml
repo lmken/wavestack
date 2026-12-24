@@ -38,3 +38,4 @@ jobs:
           python-version: '3.10'
       - run: npm run evals
       - run: python3 -B skills/software-factory/scripts/test_factory.py
+      - run: python3 -B -m unittest discover -s test
