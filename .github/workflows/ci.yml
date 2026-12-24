@@ -1,8 +1,14 @@
 name: CI
 
 on:
+  # The main branch runs this workflow once through publish.yml.
   push:
+    branches-ignore: [main]
   pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -12,9 +18,23 @@ jobs:
         node-version: [18, 20, 22]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-      - run: npm run validate
-      - run: npm test
-      - run: npm pack --dry-run
+      - run: npm run check
+      - if: matrix.node-version == 22
+        run: npm pack --dry-run
+
+  software-factory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: npm run evals
+      - run: python3 -B skills/software-factory/scripts/test_factory.py

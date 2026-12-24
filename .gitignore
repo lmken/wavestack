@@ -5,4 +5,19 @@ yarn-debug.log*
 yarn-error.log*
 .DS_Store
 coverage/
+__pycache__/
+*.pyc
+
+# Local credentials and evaluation material, including nested skill runs.
 .env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+/*-internal/
+private/
+held-out/
+results/
+transcripts/
+.local/

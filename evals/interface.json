@@ -1,0 +1,12 @@
+{
+  "interface_version": 1,
+  "trial_schema": 2,
+  "compare": "evals/shared/compare.py",
+  "regression": "evals",
+  "skills": {
+    "software-factory": {
+      "version": "0.5.0",
+      "commands": ["dispatch", "verify", "docs", "benchmark", "history", "activate", "eval"]
+    }
+  }
+}

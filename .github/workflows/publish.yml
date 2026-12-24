@@ -7,7 +7,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write
   contents: read
 
 concurrency:
@@ -15,10 +14,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  regression:
+    uses: ./.github/workflows/ci.yml
+
   publish:
+    if: github.ref == 'refs/heads/main'
+    needs: regression
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -33,9 +42,6 @@ jobs:
               process.exit(1);
             }
           " || npm install -g npm@latest
-
-      - name: Run checks
-        run: npm run check
 
       - name: Check if version is already published
         id: check

@@ -1,4 +1,4 @@
 interface:
   display_name: "Software Factory"
-  short_description: "Define agent jobs, permissions, evals and scoped reviews"
-  default_prompt: "Use $software-factory to organize this repository and verify agent contracts, automated evals and independent reviews."
+  short_description: "Verify changes and coordinate independent PR reviews"
+  default_prompt: "Use $software-factory to plan one change, verify its scope, tests and documentation, and arrange independent review."

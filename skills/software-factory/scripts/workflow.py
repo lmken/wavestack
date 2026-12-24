@@ -1,5 +1,4 @@
 """Dispatch and audit assignments from a trusted project checkout."""
-import hashlib
 import json
 import os
 import re
@@ -13,19 +12,22 @@ from contracts import exact, require, text
 MODES = ("lite", "standard", "strict")
 EVIDENCE = {
     "lite": "Targeted check and independent head-bound review note",
-    "standard": "Trace, relevant tests and independent review receipt",
-    "strict": "Standard evidence plus specialist review, failure and recovery evidence",
+    "standard": "Relevant tests and independent review receipt",
+    "strict": "Trusted trace, Standard evidence plus specialist review, failure and recovery evidence",
 }
 SENSITIVE = re.compile(
     r"auth(?!or(?:ing|s?\b))|credential|permission|secret|payment|billing|wallet|settlement|payout|"
     r"migration|security|deploy|release|infrastructure|destructive|\.github|"
-    r"\.factory|\.codex|\.agents|agents\.md|codeowners|\.env|terraform|"
+    r"\.factory|\.codex|\.claude|claude\.md|\.agents|agents\.md|codeowners|\.env|terraform|"
     r"dockerfile|package(-lock)?\.json|\.sql$|\.tf$", re.I)
 
 
 def risk(plan, assignment, files):
     floor = assignment["risk"]
     require(floor in MODES, "invalid risk floor")
+    kind = assignment.get("lite_kind")
+    require(kind is None or (kind in ("style", "label", "test") and floor == "lite"),
+            "lite_kind requires a Lite request for style, label or test")
     signals = [assignment["objective"], *assignment["brief"]["criteria"].values(), *files]
     sensitive = plan.get("strict_paths", [])
     if floor == "strict" or any(SENSITIVE.search(s) for s in signals):
@@ -38,6 +40,19 @@ def risk(plan, assignment, files):
     if floor == "lite" and 0 < len(files) <= 2 and all(
             p.lower().endswith((".md", ".txt", ".rst")) for p in files):
         return "lite"
+    if kind and 0 < len(files) <= 2:
+        # The coordinator must confirm semantics again on the actual diff.
+        if any(re.search(r"\bapi\b|schema|database|privacy|access control|config|fixture|snapshot",
+                         signal.replace("_", " "), re.I) for signal in signals):
+            return "standard"
+        if kind == "style" and all(p.lower().endswith((".css", ".scss")) for p in files):
+            return "lite"
+        if kind == "label" and all(p.lower().endswith((".html", ".jsx", ".tsx", ".vue", ".svelte"))
+                                   for p in files):
+            return "lite"
+        if kind == "test" and all(line_group(p, set()) == "tests" and
+                                  p.lower().endswith((".py", ".js", ".ts", ".tsx")) for p in files):
+            return "lite"
     return "standard"
 
 
@@ -154,34 +169,8 @@ def check_docs(doc, repo, base, head, proof):
     print("PASS documentation paths and declaration only. Independently verify accuracy.")
 
 
-def activate(event):
-    identity = ("repo", "scope", "job", "revision", "inputs")
-    exact(event, "repo scope job revision inputs current claimed action attempts limit "
-          "reserve_cents job_left_cents org_left_cents")
-    require(all(text(event[k]) for k in (*identity, "current")), "invalid event identity")
-    require(event["action"] in ("idle", "resolved", "work", "review")
-            and type(event["claimed"]) is bool, "invalid routing state")
-    for key in ("attempts", "limit", "reserve_cents", "job_left_cents", "org_left_cents"):
-        require(type(event[key]) is int and event[key] >= 0, "invalid limit or count")
-    require(event["reserve_cents"] > 0, "reserve a positive run ceiling")
-    key = hashlib.sha256(json.dumps([event[k] for k in identity]).encode()).hexdigest()
-    if event["revision"] != event["current"]:
-        decision, reason = "skip", "stale"
-    elif event["claimed"]:
-        decision, reason = "skip", "duplicate"
-    elif event["action"] in ("idle", "resolved"):
-        decision, reason = "skip", event["action"]
-    elif event["attempts"] >= event["limit"]:
-        decision, reason = "hold", "attempt limit"
-    elif event["reserve_cents"] > min(event["job_left_cents"], event["org_left_cents"]):
-        decision, reason = "hold", "budget"
-    else:
-        decision, reason = "ready", event["action"]
-    return dict(key=key, decision=decision, reason=reason)
-
-
 def dispatch(plan, policy, assignment, local):
-    exact({k: v for k, v in assignment.items() if k not in ("pr", "documentation")}, "objective risk brief")
+    exact({k: v for k, v in assignment.items() if k not in ("pr", "documentation", "lite_kind")}, "objective risk brief")
     require(text(assignment["objective"]), "invalid objective")
     brief = assignment["brief"]
     contracts.validate_brief(plan, policy, brief, local)
@@ -248,7 +237,7 @@ def verify(plan, policy, assignment, repo, head, trace, local):
     require(not dirty, "uncommitted changes, freeze a clean candidate before certification")
     if "implement" in card["jobs"]:
         require(paths, "no implementation changes observed")
-    require(trace is not None or mode == "lite", "trace required for this mode")
+    require(trace is not None or mode != "strict", "Strict requires a trusted trace")
     if trace is not None:
         contracts.evaluate(plan, policy, dict(assignment["brief"], head=head), trace, local)
         writes = {e["path"] for e in trace["actions"] if e["action"] == "write"}
@@ -271,6 +260,7 @@ def summary(rows):
         optional = ("production_lines", "review_minutes", "conflicts", "ci_minutes",
                     "agent_cost_cents", "lead_minutes", "input_tokens", "output_tokens",
                     "wakes", "duplicates", "no_op_wakes", "script_resolutions",
+                    "manual_artifacts", "unnecessary_escalations", "confirmed_defects",
                     "rework_cents", "first_pass", "docs_drift")
         require(isinstance(row, dict), "invalid history record")
         exact({k: v for k, v in row.items() if k not in optional},
@@ -319,6 +309,19 @@ def score(keys, answers):
 
 
 def commands(parser):
+    assign = parser.add_parser("assign", help="Generate a frozen assignment from a requirement")
+    assign.add_argument("requirement")
+    assign.add_argument("files", nargs="+")
+    assign.add_argument("--actor", required=True)
+    assign.add_argument("--scope", required=True)
+    assign.add_argument("--risk", choices=MODES, default="standard")
+    assign.add_argument("--lite-kind", choices=("style", "label", "test"))
+    assign.add_argument("--docs-reason", required=True)
+    assign.add_argument("--doc", action="append", default=[])
+    packet = parser.add_parser("packet", help="Bind frozen review criteria to the current candidate")
+    packet.add_argument("assignment", type=Path)
+    packet.add_argument("--head", required=True, help="Previously verified candidate SHA")
+    packet.add_argument("--repo", type=Path, default=Path("."))
     for command in ("dispatch", "verify", "docs"):
         sub = parser.add_parser(command)
         sub.add_argument("assignment", type=Path)
@@ -336,8 +339,27 @@ def commands(parser):
     benchmark.add_argument("answers", type=Path)
 
 
-def run(args, plan, read, local):
+def run(args, plan, read, local, registry):
+    if args.mode == "assign":
+        row = plan["requirements"][args.requirement]
+        role = "sf_" + row["owner"]
+        brief = dict(role=role, actor=args.actor, builder=args.actor, scope=args.scope,
+                     head=git(Path("."), "rev-parse", "HEAD").strip(), files=args.files,
+                     criteria={args.requirement: row["outcome"]})
+        _, dirty = changed(Path("."), brief["head"], brief["head"])
+        require(not dirty, "freeze assignments at a clean base")
+        doc = dict(impact="required" if args.doc else "unaffected",
+                   paths=args.doc, reason=args.docs_reason)
+        require(set(args.doc) <= set(args.files), "include documentation in assigned files")
+        assignment = dict(objective=row["outcome"], risk=args.risk, brief=brief, documentation=doc)
+        if args.lite_kind:
+            assignment["lite_kind"] = args.lite_kind
+        dispatch(plan, registry[role], assignment, local)
+        print(json.dumps(assignment, indent=2))
+        return
     if args.mode == "activate":
+        require(plan["level"] == "autonomous", "activate requires autonomous setup")
+        from activation import activate
         print(json.dumps(activate(read(args.event))))
     elif args.mode == "history":
         print(json.dumps(summary(read(args.records)), indent=2))
@@ -345,14 +367,26 @@ def run(args, plan, read, local):
         report = score(read(args.keys), read(args.answers))
         print(json.dumps(report, indent=2))
         require(not report["errors"], "benchmark failures require adjudication")
-    elif args.mode in ("dispatch", "verify", "docs"):
+    elif args.mode in ("dispatch", "verify", "docs", "packet"):
         assignment = read(args.assignment)
         role = assignment["brief"]["role"]
         require(role in {"sf_" + name for name in (*plan["teams"], *contracts.SUPPORT)},
                 "unknown role")
-        policy = read(local(f".factory/contracts/{role}.json"))
+        policy = registry[role]
+        if args.mode == "packet":
+            card = dispatch(plan, policy, assignment, local)
+            head = args.head
+            paths, dirty = changed(args.repo, card["base"], head)
+            require(paths and not dirty and set(paths) <= set(card["files"]), "check scope and clean candidate")
+            checks = {key: plan["checks"][key] for req in card["pr"]["requirements"]
+                      for key in plan["requirements"][req]["checks"]}
+            print(json.dumps(dict(checks=checks, scope=card["scope"], base=card["base"], head=head,
+                                  builder=assignment["brief"]["builder"], criteria=card["criteria"],
+                                  paths=paths, mode=card["mode"], documentation=card["documentation"],
+                                  pr=card["pr"]), indent=2))
+            return
         if args.mode == "dispatch":
-            print(json.dumps(dispatch(plan, policy, assignment, local), indent=2))
+            print(json.dumps(dispatch(plan, policy, assignment, local), separators=(",", ":")))
         elif args.mode == "docs":
             card = dispatch(plan, policy, assignment, local)
             check_docs(card["documentation"], args.repo, card["base"], args.head,

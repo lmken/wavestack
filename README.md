@@ -51,7 +51,7 @@ Writing, auditing, and packaging reusable agent skills.
 ### Engineering
 Coordinating software development, testing, review, and release.
 
-- [`software-factory`](skills/software-factory/SKILL.md): Set up specialist agent or bot teams with machine-readable jobs, anti-jobs, permissions, automated evaluations, and independent review.
+- [`software-factory`](skills/software-factory/SKILL.md): Verify Git changes, tests, and documentation with independent review. Add specialist teams or unattended routing as needed.
 
 ## Install skills into a project
 
@@ -93,6 +93,10 @@ npx wavestack install asciify --force              # overwrite an existing copy
 ```
 
 `install` never overwrites an existing skill folder unless you pass `--force`, and it checks every conflict before writing anything. Every command supports `--help`, and errors tell you what to run instead.
+
+## Evaluations
+
+From a source checkout, run `npm run evals` with Python 3.10+ and Git. The [evaluation guide](https://github.com/lmken/wavestack/tree/main/evals) covers offline checks, capability trials, and paired comparisons. The full suite stays out of installed skills and the npm tarball.
 
 ## Standards
 
