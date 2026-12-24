@@ -1,5 +1,6 @@
 """Exercise the real CLI only in disposable directories."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -15,6 +16,7 @@ class FactoryTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.plan = json.loads(self.run_cli("example"))
+        self.plan.update(host="codex", level="team")
         self.file = self.root / "input.json"
 
     def run_cli(self, *args, success=True):
@@ -26,6 +28,55 @@ class FactoryTest(unittest.TestCase):
     def install(self, success=True):
         self.file.write_text(json.dumps(self.plan))
         self.run_cli("setup", self.file, "--apply", success=success)
+
+    def test_profiles(self):
+        for host in ("generic", "codex", "claude"):
+            for level in ("core", "team", "autonomous"):
+                with self.subTest(host=host, level=level):
+                    self.root = self.file.parent / (host + level)
+                    self.root.mkdir()
+                    self.file.write_text(self.run_cli("example"))
+                    flags = [] if (host, level) == ("generic", "core") else [
+                        "--host", host, "--level", level]
+                    self.run_cli("setup", self.file, *flags, "--apply")
+                    self.assertIn("up to date", self.run_cli("setup", self.file))
+                    self.assertIn(host + " " + level, self.run_cli("check"))
+                    self.assertEqual((self.root / ".factory/contracts").exists(), level != "core")
+                    self.assertEqual((self.root / ".codex").exists(), host == "codex")
+                    self.assertEqual((self.root / ".claude").exists(), host == "claude")
+                    self.assertEqual((self.root / "CLAUDE.md").exists(), host == "claude")
+                    if host == "claude":
+                        agent = self.root / ".claude/agents/sf-reviewer.md"
+                        self.assertIn("tools: Read, Grep, Glob", agent.read_text())
+                        agent.write_text("custom")
+                        self.run_cli("check", success=False)
+                    elif level != "autonomous":
+                        self.run_cli("activate", self.record("evt", {}), success=False)
+
+    def test_walkthrough(self):
+        import shutil
+        if not shutil.which("sh"):
+            self.skipTest("requires POSIX shell")
+        guide = (CLI.parents[1] / "references/start.md").read_text()
+        script = guide.split("```sh\n")[1].split("```")[0]
+        result = subprocess.run(["sh", "-c", script], cwd=CLI.parents[1], text=True,
+                                env=dict(os.environ, TMPDIR=str(self.root)),
+                                capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Observed risk standard", result.stdout)
+        self.assertIn("PASS documentation", result.stdout)
+
+    def test_lite_code(self):
+        self.plan["strict_paths"] = ["src/private"]
+        self.install()
+        for path, kind, expected in [
+                ("src/app.css", "style", "lite"), ("src/card.tsx", "label", "lite"),
+                ("tests/test_label.py", "test", "lite"), ("src/app.css", "label", "standard"),
+                ("src/payment.css", "style", "strict"), ("src/private/a.css", "style", "strict"),
+                ("src/config.css", "style", "standard")]:
+            task = dict(self.assignment([path]), lite_kind=kind)
+            card = json.loads(self.run_cli("dispatch", self.record("task", task)))
+            self.assertEqual(card["mode"], expected)
 
     def test_repeat_and_drift(self):
         agents = self.root / "AGENTS.md"
@@ -239,6 +290,7 @@ class FactoryTest(unittest.TestCase):
         self.run_cli(*args, success=False)
 
     def test_activation(self):
+        self.plan["level"] = "autonomous"
         self.install()
         event = dict(repo="sample", scope="T-1", job="review", revision="r1", inputs="v1",
                      current="r1", claimed=False, action="review", attempts=0, limit=1,
@@ -350,11 +402,13 @@ class FactoryTest(unittest.TestCase):
         self.assertEqual(report[0]["missed"]["observed"], 0)
         self.assertEqual(report[0]["reopened"]["count"], 1)
         measured = dict(review, scope="R2", production_lines=151, review_minutes=8, conflicts=0,
+                        manual_artifacts=2, unnecessary_escalations=1, confirmed_defects=3,
                         input_tokens=500, first_pass=0, docs_drift=None, wakes=2)
         groups = json.loads(self.run_cli("history", self.record("rows", [review, measured])))
         self.assertEqual(len(groups), 2)
         self.assertEqual(groups[1]["size"], "medium")
         self.assertEqual(groups[1]["review_minutes"], dict(count=8, observed=1))
+        self.assertEqual(groups[1]["manual_artifacts"]["count"], 2)
         self.assertEqual(groups[1]["input_tokens"], dict(count=500, observed=1))
         self.assertEqual(groups[1]["docs_drift"]["observed"], 0)
         self.run_cli("history", self.record("rows", [dict(measured, first_pass=2)]), success=False)

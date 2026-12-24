@@ -28,9 +28,11 @@ The coordinator sets a minimum risk in trusted storage before assigning work. Cl
 
 | Mode | When | Required before handoff |
 | --- | --- | --- |
-| Lite | Explicitly approved reversible prose edits in at most two Markdown, text or reStructuredText files | Scope check, focused validation and an independent note naming the reviewer, revision, criteria, evidence and verdict. Keep one targeted recheck. |
-| Standard | Default, including ordinary code and uncertain size | Scope check, observed trace, relevant tests, independent review ledger |
-| Strict | Authority, money, data loss, security policy, public compatibility breaks or release controls | Standard plus independent domain review, negative cases, rollback or forward recovery evidence and applicable owner gates |
+| Lite | Explicitly approved, reversible prose, style, label or test edits in at most two files | Scope check, focused validation and an independent note naming the reviewer, revision, criteria, evidence and verdict. Keep one targeted recheck. |
+| Standard | Default, including ordinary code and uncertain size | Scope check, relevant tests, independent review ledger |
+| Strict | Authority, money, data loss, security policy, public compatibility breaks or release controls | Standard plus a trusted trace, independent domain review, negative cases, rollback or forward recovery evidence and applicable owner gates |
+
+For Lite prose use Markdown, text or reStructuredText. Code requires explicit coordinator approval via `assign --risk lite --lite-kind style|label|test` or the assignment field `lite_kind`. Limit style to cosmetic CSS/SCSS, labels to display copy in HTML, JSX, TSX, Vue or Svelte, and tests to additive regression coverage in recognized Python or JS/TS test files. Inspect the diff. Never use Lite for logic changes, hidden actions, weakened assertions, API or data changes, or uncertain effects. Escalate and issue a replacement assignment if the diff exceeds the approved intent. File checks cannot prove semantics. Line counts remain advisory.
 
 Mark sensitive project prefixes in the optional project.json array `strict_paths`, for example `["db", "ops", "src/ledger"]`. Add these at setup even for a single-person project. Built-in path and text signals can raise the floor. Inspect semantics manually, including changes hidden behind innocent filenames. Use Strict while consequential uncertainty remains. Existing stronger rules always apply.
 
@@ -66,10 +68,10 @@ Send the generated card, applicable local restrictions and evidence locations to
 Run from a trusted baseline with a clean, isolated Git worktree per author. Use a full checkout with history and ordinary Git tracking. The coordinator or CI supplies the expected full candidate commit from the host. Keep the baseline evaluator, registry and assignment outside contributor control. Never execute a candidate-supplied checker in a privileged job.
 
 ```sh
-python3 .agents/skills/software-factory/scripts/factory.py verify "$ASSIGNMENT" --repo "$WORKTREE" --head "$CANDIDATE" --trace "$TRACE"
+python3 .agents/skills/software-factory/scripts/factory.py verify "$ASSIGNMENT" --repo "$WORKTREE" --head "$CANDIDATE"
 ```
 
-For Lite omit the trace option. Otherwise use the [trace format](contracts.md) with the final head. The verifier checks the base-to-head change set, index, working files and nonignored new files, counting renames as delete plus add. Uncommitted work blocks certification. Commit authorized changes or reproduce on an isolated clean branch. Preserve unrelated edits. Resolve conflicts by splitting work or having the coordinator issue a replacement assignment. Re-run on the integrated revision with reviewed ownership for each contribution. Never widen a role to cover another worker's files.
+For Strict append `--trace "$TRACE"` using the [trace format](contracts.md) with the final head. If trusted observations are unavailable, hold Strict delivery. For Standard and Lite omit this option unless the host captured a complete trace. Any supplied trace is validated. Never ask the worker to reconstruct its own action log. The verifier checks the base-to-head change set, index, working files and nonignored new files, counting renames as delete plus add. Uncommitted work blocks certification. Commit authorized changes or reproduce on an isolated clean branch. Preserve unrelated edits. Resolve conflicts by splitting work or having the coordinator issue a replacement assignment. Re-run on the integrated revision with reviewed ownership for each contribution. Never widen a role to cover another worker's files.
 
 Exit zero covers scope and supplied trace consistency only. Run the appropriate tests and [independent review](review.md) separately. Git cannot reconstruct reverted intermediate actions, ignored files, unobserved tool calls or individual authorship in a shared checkout. Where Git is unavailable, capture before and after manifests and check changed names manually. Report automated scope verification as pending.
 
